@@ -15,7 +15,7 @@ for (const [name, schema] of Object.entries(schemas)) {
   const json = JSON.stringify(z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' }), null, 2) + '\n';
   const file = join(out, `${name}.schema.json`);
   if (check) {
-    if (!existsSync(file) || readFileSync(file, 'utf8') !== json) {
+    if (!existsSync(file) || readFileSync(file, 'utf8').replace(/\r\n/g, '\n') !== json) {
       console.error(`stale: ${file}`);
       stale++;
     }
