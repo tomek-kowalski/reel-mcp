@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Checks (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            plugins/reels/package-lock.json
+      - name: Install dependencies
+        run: npm run setup
+      - name: Type check
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Validate plugin and marketplace manifests
+        run: npm run validate:manifests
+      - name: Unit tests
+        run: npm test
+      - name: Production build (Remotion bundle)
+        run: npm run build
+
+  render:
+    name: Rendering, recording and e2e (${{ matrix.os }})
+    needs: checks
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            plugins/reels/package-lock.json
+      - name: Install dependencies
+        run: npm run setup
+      - name: Cache browsers
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/AppData/Local/ms-playwright
+            plugins/reels/node_modules/.remotion
+          key: browsers-${{ runner.os }}-${{ hashFiles('plugins/reels/package-lock.json') }}
+      - name: Install Linux browser dependencies
+        if: runner.os == 'Linux'
+        working-directory: plugins/reels
+        run: npx playwright install-deps chromium
+      - name: Install browsers (rendering + recording)
+        run: node plugins/reels/scripts/reels.mjs setup --with-browsers
+      - name: Integration tests (real renders, FFprobe validation)
+        run: npm run test:integration
+      - name: Video rendering smoke test (example project, demo app recording)
+        shell: bash
+        run: |
+          node examples/demo-configurator/server.mjs 4173 &
+          node plugins/reels/scripts/reels.mjs record examples/demo-configurator-reel
+          node plugins/reels/scripts/reels.mjs render examples/demo-configurator-reel --lang en --quality draft
+      - name: End-to-end tests
+        run: npm run test:e2e
+      - name: Upload validation reports (no videos)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: validation-${{ matrix.os }}
+          path: |
+            examples/demo-configurator-reel/output/*.json
+            examples/demo-configurator-reel/previews/frames/**/contact-sheet.png
+          if-no-files-found: ignore
+          retention-days: 7

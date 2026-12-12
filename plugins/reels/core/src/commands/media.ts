@@ -7,6 +7,7 @@ import { resolveRef } from '../assets.ts';
 import { prepareRender, renderProject, renderStills, type Quality } from '../render.ts';
 import { buildRenderProps, withBrandDefaults } from '../render-props.ts';
 import { loadBrand } from '../brand-store.ts';
+import type { BrandProfile } from '../../../schemas/src/index.ts';
 import { variantLanguages } from '../localize.ts';
 import { analyzeAudio, normalizationGainDb } from '../media-analysis.ts';
 import { ffprobe } from '../ffmpeg.ts';
@@ -90,11 +91,11 @@ export async function cmdValidate(cli: Cli): Promise<void> {
   const { config } = loadProject(dir);
   const langs = cli.str('lang')?.split(',') ?? variantLanguages(config);
   const multi = variantLanguages(config).length > 1;
-  let brand = null;
+  let brand: BrandProfile | null;
   try {
     brand = config.brandProfile ? loadBrand(config.brandProfile, cli.cwd).profile : null;
   } catch {
-    brand = null;
+    brand = null; // unknown brand: validate-config reports it
   }
   const plan = planTimeline(withBrandDefaults(config, brand));
   const results: Record<string, unknown> = {};
