@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BrandProfile, PlatformId, VideoConfig } from '../../schemas/src/index.ts';
 import { getPlatform } from './platforms.ts';
-import { Report } from './report.ts';
+import { type Report } from './report.ts';
 
 export function normalizeHashtags(tags: string[]): string[] {
   const seen = new Set<string>();

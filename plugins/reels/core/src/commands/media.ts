@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { recordProject } from '../../../recorder/src/record.ts';
 import { resolveRef } from '../assets.ts';
 import { prepareRender, renderProject, renderStills, type Quality } from '../render.ts';
-import { buildRenderProps } from '../render-props.ts';
+import { buildRenderProps, withBrandDefaults } from '../render-props.ts';
+import { loadBrand } from '../brand-store.ts';
 import { variantLanguages } from '../localize.ts';
 import { analyzeAudio, normalizationGainDb } from '../media-analysis.ts';
 import { ffprobe } from '../ffmpeg.ts';
@@ -89,7 +90,13 @@ export async function cmdValidate(cli: Cli): Promise<void> {
   const { config } = loadProject(dir);
   const langs = cli.str('lang')?.split(',') ?? variantLanguages(config);
   const multi = variantLanguages(config).length > 1;
-  const plan = planTimeline(config);
+  let brand = null;
+  try {
+    brand = config.brandProfile ? loadBrand(config.brandProfile, cli.cwd).profile : null;
+  } catch {
+    brand = null;
+  }
+  const plan = planTimeline(withBrandDefaults(config, brand));
   const results: Record<string, unknown> = {};
   let failed = false;
   for (const lang of langs) {
@@ -148,7 +155,7 @@ export async function cmdAudio(cli: Cli): Promise<void> {
 export async function cmdTts(cli: Cli): Promise<void> {
   const dir = resolveProjectDir(cli.need(0, 'project'), cli.cwd);
   const provider = loadTtsProvider(cli.cwd);
-  if (!provider) throw new ReelsError('tts.none', 'No TTS provider configured', 'Create .reels/tts.json (see documentation/tts.md) or supply recorded narration files. Voice-over is never invented.');
+  if (!provider) throw new ReelsError('tts.none', 'No TTS provider configured', 'Create .reels/tts.json (see documentation/audio-and-tts.md) or supply recorded narration files. Voice-over is never invented.');
   const { config, raw } = loadProject(dir);
   const doc = structuredClone(raw) as { audio: { voiceover: Record<string, { segments: Array<Record<string, unknown>> }> } };
   const langs = cli.str('lang')?.split(',') ?? Object.keys(config.audio.voiceover);

@@ -35,10 +35,13 @@ export function writeCustomEntry(projectDir: string, cacheDir: string): string |
   writeFileSync(
     entry,
     [
+      `import { registerRoot } from 'remotion';`,
       `import { registerCustomComponents } from ${imp(enginePath('renderer', 'src', 'custom-registry.ts'))};`,
+      `import { Root } from ${imp(enginePath('renderer', 'src', 'Root.tsx'))};`,
       `import { components } from ${imp(registry)};`,
-      `registerCustomComponents(components);`,
-      `import ${imp(enginePath('renderer', 'src', 'index.ts'))};`,
+      '',
+      'registerCustomComponents(components);',
+      'registerRoot(Root);',
       '',
     ].join('\n'),
     'utf8',

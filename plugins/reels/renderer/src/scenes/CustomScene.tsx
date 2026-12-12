@@ -8,5 +8,6 @@ export const CustomScene: React.FC<SceneProps<{ component: string; props: Record
     // Validation reports this before rendering; fail loudly instead of rendering an empty scene.
     throw new Error(`Custom component "${props.component}" is not exported from compositions/index.tsx`);
   }
-  return <Component sceneId={id} durationInFrames={durationInFrames} props={props.props} />;
+  // A registry lookup (module-level components), not a component created during render.
+  return React.createElement(Component, { sceneId: id, durationInFrames, props: props.props });
 };

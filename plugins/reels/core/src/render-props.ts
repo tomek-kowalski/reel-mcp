@@ -80,6 +80,18 @@ export function resolveBrand(profile: BrandProfile | null, brandDir: string | nu
   };
 }
 
+/**
+ * Applies brand defaults that change timing (default transition, energy) so validation, rendering
+ * and output checks all compute the same duration.
+ */
+export function withBrandDefaults(config: VideoConfig, brand: BrandProfile | null): VideoConfig {
+  const energy = config.energy ?? brand?.animation.energy ?? 'balanced';
+  const brandTransition = brand?.animation.defaultTransition ?? NEUTRAL_BRAND.animation.defaultTransition;
+  const transition =
+    config.transition ?? (brandTransition !== 'none' ? { type: brandTransition, duration: energy === 'dynamic' ? 0.4 : energy === 'calm' ? 0.7 : 0.5, direction: 'from-right' as const } : undefined);
+  return { ...config, energy, transition };
+}
+
 export interface BuildPropsInput {
   config: VideoConfig;
   projectDir: string;
@@ -124,9 +136,8 @@ export function buildRenderProps(input: BuildPropsInput): { props: ReelRenderPro
   }
 
   // Duration-related defaults derived from the brand.
-  const energy = config.energy ?? brand.energy;
-  const defaultTransition = config.transition ?? (brand.defaultTransition !== 'none' ? { type: brand.defaultTransition, duration: energy === 'dynamic' ? 0.4 : energy === 'calm' ? 0.7 : 0.5, direction: 'from-right' as const } : undefined);
-  const effective: VideoConfig = { ...config, transition: defaultTransition };
+  const effective = withBrandDefaults(config, input.brand);
+  const energy = effective.energy ?? 'balanced';
   const plan = planTimeline(effective);
   const total = plan.durationSeconds;
 

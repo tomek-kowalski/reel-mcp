@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "default": 1,
+      "type": "number",
+      "const": 1
+    },
+    "projectId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^[a-z0-9][a-z0-9-_]*$"
+    },
+    "objective": {
+      "type": "string",
+      "minLength": 1
+    },
+    "audience": {
+      "type": "string",
+      "minLength": 1
+    },
+    "platforms": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "instagram",
+          "facebook"
+        ]
+      }
+    },
+    "language": {
+      "type": "string",
+      "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$"
+    },
+    "concept": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "idea": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hook": {
+          "type": "string",
+          "minLength": 1
+        },
+        "visualStyle": {
+          "default": "",
+          "type": "string"
+        },
+        "pacing": {
+          "default": "balanced",
+          "type": "string",
+          "enum": [
+            "calm",
+            "balanced",
+            "dynamic"
+          ]
+        }
+      },
+      "required": [
+        "title",
+        "idea",
+        "hook"
+      ]
+    },
+    "scenes": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[a-z0-9][a-z0-9-_]*$"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "visual": {
+            "type": "string"
+          },
+          "onScreenText": {
+            "default": "",
+            "type": "string"
+          },
+          "voiceover": {
+            "default": "",
+            "type": "string"
+          },
+          "duration": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "assets": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "recording": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "purpose",
+          "visual",
+          "duration"
+        ]
+      }
+    },
+    "claims": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "claim": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 3
+          }
+        },
+        "required": [
+          "claim",
+          "source"
+        ]
+      }
+    },
+    "missingAssets": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "projectId",
+    "objective",
+    "audience",
+    "platforms",
+    "language",
+    "concept",
+    "scenes"
+  ]
+}

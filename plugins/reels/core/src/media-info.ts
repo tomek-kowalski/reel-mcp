@@ -1,7 +1,7 @@
 import type { MediaInfo, VideoConfig } from '../../schemas/src/index.ts';
 import { collectAssetRefs, resolveRef } from './assets.ts';
 import { ffprobe, parseRate } from './ffmpeg.ts';
-import { Report } from './report.ts';
+import { type Report } from './report.ts';
 
 /** Probes every local video/audio asset; returns info keyed by public path. */
 export async function probeProjectMedia(config: VideoConfig, projectDir: string, report?: Report): Promise<Record<string, MediaInfo>> {

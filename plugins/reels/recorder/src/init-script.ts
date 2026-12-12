@@ -14,7 +14,6 @@ export function reelsInitScript(opts: { showCursor: boolean; hideSelectors: stri
   const orig = HTMLCanvasElement.prototype.getContext;
   // @ts-expect-error - overloads collapse to the implementation signature
   HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-call
     const ctx = (orig as (...a: unknown[]) => unknown).call(this, type, ...rest);
     if (ctx && /webgl/i.test(type) && !(this as unknown as { __reelsCounted?: boolean }).__reelsCounted) {
       (this as unknown as { __reelsCounted?: boolean }).__reelsCounted = true;

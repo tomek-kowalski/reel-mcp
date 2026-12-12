@@ -13,7 +13,7 @@ Project
   info <project>                       scenes, timing, recordings, outputs
   storyboard <project>                 validate storyboard.json
   validate-config <project>            schema, timing, assets, translations, platform rules
-  revise <project> --ops '<json>'      structured edits (see documentation/revisions.md)
+  revise <project> --ops '<json>'      structured edits (ops: see skills/revise/SKILL.md)
   undo <project>                       restore the previous project.json
   migrate <project>                    upgrade project.json to the current schema
   templates                            list project templates

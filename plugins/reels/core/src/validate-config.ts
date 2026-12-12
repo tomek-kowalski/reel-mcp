@@ -2,7 +2,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { VideoConfig } from '../../schemas/src/index.ts';
 import { validateAssets } from './assets.ts';
-import { findBrand } from './brand-store.ts';
+import type { BrandProfile } from '../../schemas/src/index.ts';
+import { findBrand, loadBrand } from './brand-store.ts';
+import { withBrandDefaults } from './render-props.ts';
 import { cuesForLanguage, validateCues } from './captions.ts';
 import { resolveLocalized, validateTranslations, variantLanguages } from './localize.ts';
 import { getPlatform } from './platforms.ts';
@@ -55,8 +57,18 @@ export function validateConfig(projectDir: string, opts: { cwd?: string; hasTts?
     return { report, config: null, durationSeconds: null };
   }
 
-  validateTimeline(config, report);
-  const plan = planTimeline(config);
+  // Timing uses the brand's default transition, exactly as rendering does.
+  let brandProfile: BrandProfile | null = null;
+  if (config.brandProfile) {
+    try {
+      brandProfile = loadBrand(config.brandProfile, opts.cwd ?? process.cwd()).profile;
+    } catch {
+      brandProfile = null; // reported below
+    }
+  }
+  const timed = withBrandDefaults(config, brandProfile);
+  validateTimeline(timed, report);
+  const plan = planTimeline(timed);
   const total = plan.durationSeconds;
   report.check({ id: 'config.timing', label: 'Scene timing and transitions', status: report.errors.some((e) => e.code.startsWith('scene.') || e.code.startsWith('transition.')) ? 'failed' : 'passed', measured: { durationSeconds: total } });
 
@@ -78,15 +90,18 @@ export function validateConfig(projectDir: string, opts: { cwd?: string; hasTts?
   report.check({ id: 'config.platform', label: 'Platform requirements', status: report.errors.some((e) => e.code.startsWith('duration.') || e.code.startsWith('format.')) ? 'failed' : 'passed' });
 
   // Empty texts (left over from templates) would render blank scenes.
-  const walkEmpty = (v: unknown, path: string) => {
+  const TEXT_FIELDS = new Set(['text', 'subtext', 'title', 'subtitle', 'eyebrow', 'name', 'tagline', 'caption', 'problem', 'solution', 'quote', 'label', 'button', 'items']);
+  const walkEmpty = (v: unknown, path: string, isText: boolean) => {
     if (typeof v === 'string') {
-      if (v.trim() === '') report.error('text.empty', 'Text is empty', path);
+      if (isText && v.trim() === '') report.error('text.empty', 'Text is empty', path);
       return;
     }
-    if (Array.isArray(v)) v.forEach((x, i) => walkEmpty(x, `${path}[${i}]`));
-    else if (typeof v === 'object' && v !== null) for (const [k, x] of Object.entries(v)) walkEmpty(x, `${path}.${k}`);
+    if (Array.isArray(v)) v.forEach((x, i) => walkEmpty(x, `${path}[${i}]`, isText));
+    else if (typeof v === 'object' && v !== null) {
+      for (const [k, x] of Object.entries(v)) walkEmpty(x, `${path}.${k}`, TEXT_FIELDS.has(k) || (isText && /^[a-z]{2,3}(-[A-Z]{2})?$/.test(k)));
+    }
   };
-  config.scenes.forEach((s, i) => s.type !== 'custom' && walkEmpty(s.props, `scenes[${i}].props`));
+  config.scenes.forEach((s, i) => s.type !== 'custom' && walkEmpty(s.props, `scenes[${i}].props`, false));
 
   validateTranslations(config, report);
   report.check({ id: 'config.i18n', label: 'Translations', status: report.errors.some((e) => e.code.startsWith('i18n.')) ? 'failed' : 'passed', measured: { languages: variantLanguages(config) } });

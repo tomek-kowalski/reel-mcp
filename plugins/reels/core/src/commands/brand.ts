@@ -54,11 +54,11 @@ export async function cmdBrand(cli: Cli): Promise<void> {
       const path = cli.need(2, 'path');
       const rawValue = cli.positionals[3];
       if (rawValue === undefined) throw new ReelsError('cli.usage', 'Usage: reels brand set <id> <path> <json-or-text>');
-      let value: unknown = rawValue;
+      let value: unknown;
       try {
         value = JSON.parse(rawValue);
       } catch {
-        value = rawValue;
+        value = rawValue; // plain text
       }
       const loc = editBrand(id, path, value, cli.cwd);
       return cli.out({ updated: loc.file, path }, `Updated ${path} in ${loc.file}`);

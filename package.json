@@ -16,7 +16,7 @@
     "test:integration": "vitest run --project integration",
     "test:e2e": "vitest run --project e2e",
     "test:all": "vitest run",
-    "validate:manifests": "node plugins/reels/scripts/validate-manifests.mjs",
+    "validate:manifests": "node plugins/reels/scripts/validate-manifests.ts && node plugins/reels/scripts/generate-schemas.ts --check",
     "build": "node plugins/reels/scripts/reels.mjs build-check",
     "check": "npm run typecheck && npm run lint && npm run validate:manifests && npm test"
   },
