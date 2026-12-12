@@ -1,0 +1,10 @@
+{
+  "$comment": "Product demonstration built around a real screen recording. Fill every empty text; validation reports the ones left empty.",
+  "description": "Hook, recorded product demo, three features, call to action (about 25 s)",
+  "scenes": [
+    { "id": "hook", "type": "hook", "duration": 3, "props": { "text": "", "animation": "slide-up" }, "transition": { "type": "slide", "duration": 0.5, "direction": "from-bottom" } },
+    { "id": "demo", "type": "product-demo", "duration": 11, "props": { "source": "recordings/demo.mp4", "mockup": "phone", "caption": "", "tilt": true }, "transition": { "type": "zoom", "duration": 0.5 } },
+    { "id": "features", "type": "features", "duration": 6, "props": { "items": ["", "", ""], "layout": "cards" }, "transition": { "type": "wipe", "duration": 0.5, "direction": "from-right" } },
+    { "id": "cta", "type": "cta", "duration": 5, "props": { "text": "", "button": "" } }
+  ]
+}

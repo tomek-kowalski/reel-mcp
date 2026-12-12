@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="160" viewBox="0 0 640 160">
+  <rect x="8" y="24" width="112" height="112" rx="28" fill="#F97316"/>
+  <path d="M40 104V56h28a20 20 0 0 1 0 40H56v8z" fill="#fff"/>
+  <text x="148" y="106" font-family="Segoe UI, Roboto, Arial, sans-serif" font-size="72" font-weight="800" fill="#FFFFFF" letter-spacing="-2">Demo Studio</text>
+</svg>

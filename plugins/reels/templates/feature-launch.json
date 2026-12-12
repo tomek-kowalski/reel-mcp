@@ -1,0 +1,11 @@
+{
+  "$comment": "Announcement of a new feature without a recording (images or mockups).",
+  "description": "Logo reveal, title, gallery, features, CTA (about 18 s)",
+  "scenes": [
+    { "id": "logo", "type": "logo-reveal", "duration": 2, "props": { "style": "mask" }, "transition": { "type": "fade", "duration": 0.4 } },
+    { "id": "title", "type": "title", "duration": 3, "props": { "eyebrow": "", "title": "", "animation": "stagger" }, "transition": { "type": "slide", "duration": 0.5, "direction": "from-right" } },
+    { "id": "gallery", "type": "gallery", "duration": 6, "props": { "images": [{ "source": "assets/screen-1.png" }], "layout": "carousel" }, "transition": { "type": "wipe", "duration": 0.5, "direction": "from-bottom" } },
+    { "id": "features", "type": "features", "duration": 4, "props": { "items": ["", ""], "layout": "grid" }, "transition": { "type": "fade", "duration": 0.4 } },
+    { "id": "cta", "type": "cta", "duration": 4, "props": { "text": "" } }
+  ]
+}

@@ -1,0 +1,121 @@
+{
+  "$schema": "../../schemas/brand.schema.json",
+  "schemaVersion": 1,
+  "id": "foreachurl",
+  "companyName": "ForeachURL",
+  "website": "https://foreachurl.app",
+  "logos": {},
+  "colors": {
+    "primary": "#0087FE",
+    "secondary": "#131862",
+    "accent": "#7FC8FF",
+    "background": "#0A0416",
+    "surface": "rgba(19,24,98,0.55)",
+    "text": "#FFFFFF",
+    "mutedText": "rgba(255,255,255,0.72)"
+  },
+  "typography": {
+    "heading": {
+      "family": "Plus Jakarta Sans",
+      "weight": 800
+    },
+    "body": {
+      "family": "Plus Jakarta Sans",
+      "weight": 500
+    },
+    "uppercaseHeadings": false,
+    "letterSpacing": -0.02
+  },
+  "backgrounds": [
+    {
+      "type": "mesh",
+      "colors": [
+        "#0A0416",
+        "#131862",
+        "#0087FE"
+      ]
+    },
+    {
+      "type": "mesh",
+      "colors": [
+        "#0A0416",
+        "#131862",
+        "#C084FC"
+      ]
+    },
+    {
+      "type": "gradient",
+      "colors": [
+        "#0A0416",
+        "#131862"
+      ],
+      "angle": 165,
+      "animate": 12
+    }
+  ],
+  "animation": {
+    "energy": "balanced",
+    "defaultTransition": "slide",
+    "cornerRadius": 24
+  },
+  "tone": {
+    "description": "Technical partner for WordPress / WooCommerce, React and Next.js. Concrete and expert; describes what was built and how, without hype.",
+    "do": [
+      "Name real technologies when relevant (WooCommerce, Next.js, React)",
+      "Describe observed results only",
+      "Keep sentences short on screen"
+    ],
+    "dont": [
+      "Invented metrics, client names, testimonials or case-study claims",
+      "Mentioning Base.com on Facebook",
+      "Spelling the brand other than ForeachURL"
+    ]
+  },
+  "defaultLanguage": "pl",
+  "ctas": {
+    "pl": [
+      "Porozmawiajmy o projekcie",
+      "Umów konsultację"
+    ],
+    "en": [
+      "Let's talk about your project",
+      "Book a meeting"
+    ],
+    "de": [
+      "Termin vereinbaren"
+    ]
+  },
+  "social": {},
+  "hashtags": {},
+  "intro": {
+    "enabled": false
+  },
+  "outro": {
+    "enabled": true,
+    "showHandles": false,
+    "showWebsite": true
+  },
+  "assets": {},
+  "facts": [
+    {
+      "text": "Rozwój, wdrożenia i optymalizacje sklepów internetowych oraz aplikacji opartych na WordPress i WooCommerce.",
+      "source": "https://foreachurl.app/"
+    },
+    {
+      "text": "Integracje z e-marketami, oprogramowaniem klasy ERP i CRM.",
+      "source": "https://foreachurl.app/"
+    },
+    {
+      "text": "WooCommerce z Next.js. E-commerce bez ograniczeń",
+      "source": "https://foreachurl.app/"
+    },
+    {
+      "text": "Konfigurator mebli 3D (usługa)",
+      "source": "https://foreachurl.app/uslugi/konfigurator-mebli-3d"
+    },
+    {
+      "text": "Konfigurator zestawów meblowych 3D: fotorealistyczne wizualizacje AI skonfigurowanych mebli i automatyczne oferty PDF",
+      "source": "https://foreachurl.app/uslugi/konfigurator-zestawow-meblowych-3d"
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "instagram": {
+    "id": "instagram",
+    "label": "Instagram Reels",
+    "verifiedAt": "2026-12-12",
+    "sources": [
+      "https://help.instagram.com/1038071743007909",
+      "https://www.facebook.com/business/ads-guide (Reels placements)"
+    ],
+    "notes": [
+      "Safe-zone margins follow Meta's Reels ad guidance (14% top, 35% bottom, 6% sides). Meta changes its interface; these are recommendations, not guarantees.",
+      "Published length limits differ between sources (90 s in-app, up to 15 min uploads). Only the 3 s minimum is enforced as an error."
+    ],
+    "format": {
+      "width": 1080,
+      "height": 1920,
+      "aspectRatio": "9:16",
+      "fps": { "recommended": 30, "min": 23, "max": 60 }
+    },
+    "durationSeconds": { "min": 3, "recommendedMax": 90, "max": null },
+    "encoding": {
+      "container": "mp4",
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "pixelFormat": "yuv420p",
+      "audioSampleRate": 48000,
+      "maxFileSizeBytes": 4294967296,
+      "recommendedMaxBitrateKbps": 25000
+    },
+    "safeZone": { "top": 0.14, "bottom": 0.35, "left": 0.06, "right": 0.06 },
+    "captions": { "maxBottom": 0.65, "minFontSizePx": 40 },
+    "text": { "minFontSizePx": 36 },
+    "cover": { "width": 1080, "height": 1920, "gridCropAspect": 0.75 },
+    "social": { "captionMaxChars": 2200, "maxHashtags": 30 }
+  },
+  "facebook": {
+    "id": "facebook",
+    "label": "Facebook Reels",
+    "verifiedAt": "2026-12-12",
+    "sources": [
+      "https://www.facebook.com/business/help/1197310377458196",
+      "https://www.facebook.com/business/ads-guide (Reels placements)"
+    ],
+    "notes": [
+      "Safe-zone margins follow Meta's Reels ad guidance (14% top, 35% bottom, 6% sides). These are recommendations, not guarantees.",
+      "Facebook has changed its Reels length limit several times; only the 3 s minimum is enforced as an error."
+    ],
+    "format": {
+      "width": 1080,
+      "height": 1920,
+      "aspectRatio": "9:16",
+      "fps": { "recommended": 30, "min": 23, "max": 60 }
+    },
+    "durationSeconds": { "min": 3, "recommendedMax": 90, "max": null },
+    "encoding": {
+      "container": "mp4",
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "pixelFormat": "yuv420p",
+      "audioSampleRate": 48000,
+      "maxFileSizeBytes": 4294967296,
+      "recommendedMaxBitrateKbps": 25000
+    },
+    "safeZone": { "top": 0.14, "bottom": 0.35, "left": 0.06, "right": 0.06 },
+    "captions": { "maxBottom": 0.65, "minFontSizePx": 40 },
+    "text": { "minFontSizePx": 36 },
+    "cover": { "width": 1080, "height": 1920, "gridCropAspect": 0.75 },
+    "social": { "captionMaxChars": 2200, "maxHashtags": 30 }
+  }
+}

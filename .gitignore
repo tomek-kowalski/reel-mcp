@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Generated media and caches (never commit videos, recordings or renders)
+.cache/
+reels-projects/
+**/output/
+**/previews/
+**/recordings/*.mp4
+**/recordings/*.webm
+**/recordings/*/
+**/recordings/*.meta.json
+**/recordings/*.timeline.json
+**/history/
+*.mp4
+*.webm
+*.mov
+coverage/
+test-results/
+tests/.tmp/
+
+# Local configuration and secrets
+.env
+.env.*
+.reels/tts.json
+*.log
+.DS_Store
+Thumbs.db

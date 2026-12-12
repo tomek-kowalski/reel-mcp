@@ -1,0 +1,32 @@
+{
+  "name": "reel-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Claude Code plugin marketplace with the reels plugin for Facebook and Instagram Reels.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "setup": "npm ci && npm ci --prefix plugins/reels",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:e2e": "vitest run --project e2e",
+    "test:all": "vitest run",
+    "validate:manifests": "node plugins/reels/scripts/validate-manifests.mjs",
+    "build": "node plugins/reels/scripts/reels.mjs build-check",
+    "check": "npm run typecheck && npm run lint && npm run validate:manifests && npm test"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "^26.6.12",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "$comment": "Problem → solution story with a demonstration.",
+  "description": "Hook, problem/solution, demo, CTA (about 22 s)",
+  "scenes": [
+    { "id": "hook", "type": "hook", "duration": 3, "props": { "text": "", "animation": "typewriter" }, "transition": { "type": "fade", "duration": 0.4 } },
+    { "id": "problem", "type": "problem-solution", "duration": 6, "props": { "problem": "", "solution": "" }, "transition": { "type": "zoom", "duration": 0.5 } },
+    { "id": "demo", "type": "product-demo", "duration": 9, "props": { "source": "recordings/demo.mp4", "mockup": "phone", "caption": "" }, "transition": { "type": "slide", "duration": 0.5, "direction": "from-bottom" } },
+    { "id": "cta", "type": "cta", "duration": 4, "props": { "text": "", "button": "" } }
+  ]
+}

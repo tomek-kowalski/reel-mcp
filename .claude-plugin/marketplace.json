@@ -1,0 +1,16 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "foreachurl-reel-mcp-plugins",
+  "description": "Claude Code plugins by ForeachURL: the reels plugin creates, previews, renders and validates Facebook and Instagram Reels as real MP4 files.",
+  "owner": { "name": "Tomasz Kowalski", "url": "https://github.com/tomek-kowalski" },
+  "plugins": [
+    {
+      "name": "reels",
+      "source": "./plugins/reels",
+      "description": "Create, record, preview, render and validate vertical MP4 Reels with Remotion, Playwright and FFmpeg.",
+      "version": "0.1.0",
+      "category": "productivity",
+      "keywords": ["video", "reels", "instagram", "facebook", "remotion", "playwright"]
+    }
+  ]
+}

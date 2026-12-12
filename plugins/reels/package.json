@@ -1,0 +1,31 @@
+{
+  "name": "@foreachurl/reels-engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Rendering, recording and validation engine of the reels Claude Code plugin.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "bin": {
+    "reels": "scripts/reels.mjs"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.549",
+    "@remotion/cli": "4.0.549",
+    "@remotion/fonts": "4.0.549",
+    "@remotion/layout-utils": "4.0.549",
+    "@remotion/renderer": "4.0.549",
+    "@remotion/transitions": "4.0.549",
+    "playwright": "1.66.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.549",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.3"
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "id": "demo-configurator-reel",
+  "meta": {
+    "title": "Cabinet configurator demo",
+    "objective": "Show the real interactions of the local demo configurator",
+    "audience": "Furniture shop owners",
+    "sources": ["examples/demo-configurator/public (the demo application itself)"]
+  },
+  "language": "en",
+  "languages": ["en", "pl", "de"],
+  "platforms": ["instagram", "facebook"],
+  "format": { "width": 1080, "height": 1920, "fps": 30 },
+  "brandProfile": "demo-studio",
+  "recordings": [
+    {
+      "id": "configurator",
+      "url": "http://127.0.0.1:4173/",
+      "viewport": { "width": 430, "height": 860 },
+      "deviceScaleFactor": 2,
+      "readiness": { "webgl": true, "expression": "window.__APP_READY__ === true" },
+      "maxDuration": 20,
+      "actions": [
+        { "action": "orbit", "selector": "#view", "degrees": 70, "durationMs": 1600, "label": "rotate" },
+        { "action": "click", "target": { "selector": "[data-material=walnut]" }, "pauseAfter": 700, "label": "material" },
+        { "action": "drag", "from": { "selector": "#width" }, "to": { "dx": 120, "dy": 0 }, "durationMs": 1200, "pauseAfter": 600, "label": "width" },
+        { "action": "click", "target": { "selector": "#door" }, "pauseAfter": 1000, "label": "door" },
+        { "action": "click", "target": { "selector": "#module" }, "pauseAfter": 900, "label": "shelf" },
+        { "action": "orbit", "selector": "#view", "degrees": -50, "vertical": 20, "durationMs": 1500, "pauseAfter": 600, "label": "rotate back" }
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "id": "hook",
+      "type": "hook",
+      "duration": 3,
+      "props": {
+        "text": { "en": "Design your cabinet in 3D", "pl": "Zaprojektuj swoją szafkę w 3D", "de": "Gestalte deinen Schrank in 3D" },
+        "emphasis": ["3D"],
+        "animation": "slide-up"
+      },
+      "transition": { "type": "slide", "duration": 0.5, "direction": "from-bottom" }
+    },
+    {
+      "id": "demo",
+      "type": "product-demo",
+      "duration": 11,
+      "props": {
+        "source": "recordings/configurator.mp4",
+        "mockup": "phone",
+        "tilt": true,
+        "caption": { "en": "Real interactions, recorded live", "pl": "Prawdziwe interakcje, nagrane na żywo", "de": "Echte Interaktionen, live aufgenommen" },
+        "zoom": [ { "at": 4, "scale": 1, "x": 0.5, "y": 0.5 }, { "at": 6, "scale": 1.25, "x": 0.5, "y": 0.78 }, { "at": 9, "scale": 1.25, "x": 0.5, "y": 0.78 }, { "at": 10.5, "scale": 1, "x": 0.5, "y": 0.5 } ]
+      },
+      "transition": { "type": "zoom", "duration": 0.5 }
+    },
+    {
+      "id": "features",
+      "type": "features",
+      "duration": 5,
+      "props": {
+        "items": [
+          { "en": "Four materials", "pl": "Cztery materiały", "de": "Vier Materialien" },
+          { "en": "Width from 40 to 160 cm", "pl": "Szerokość od 40 do 160 cm", "de": "Breite von 40 bis 160 cm" },
+          { "en": "Doors and shelves in one click", "pl": "Drzwi i półki jednym kliknięciem", "de": "Türen und Einlegeböden mit einem Klick" }
+        ],
+        "layout": "cards"
+      },
+      "transition": { "type": "wipe", "duration": 0.5, "direction": "from-right" }
+    },
+    {
+      "id": "cta",
+      "type": "cta",
+      "duration": 4,
+      "props": {
+        "text": { "en": "Try the demo", "pl": "Wypróbuj demo", "de": "Demo ausprobieren" },
+        "button": { "en": "Open configurator", "pl": "Otwórz konfigurator", "de": "Konfigurator öffnen" },
+        "url": "example.com"
+      }
+    }
+  ],
+  "captions": {
+    "enabled": true,
+    "cues": {
+      "en": [ { "start": 3.4, "end": 6.2, "text": "Rotate the cabinet" }, { "start": 6.4, "end": 9.4, "text": "Change material and width" }, { "start": 9.6, "end": 13.0, "text": "Open the door, add a shelf" } ],
+      "pl": [ { "start": 3.4, "end": 6.2, "text": "Obróć szafkę" }, { "start": 6.4, "end": 9.4, "text": "Zmień materiał i szerokość" }, { "start": 9.6, "end": 13.0, "text": "Otwórz drzwi, dodaj półkę" } ],
+      "de": [ { "start": 3.4, "end": 6.2, "text": "Schrank drehen" }, { "start": 6.4, "end": 9.4, "text": "Material und Breite ändern" }, { "start": 9.6, "end": 13.0, "text": "Tür öffnen, Boden hinzufügen" } ]
+    }
+  },
+  "social": {
+    "en": {
+      "instagram": { "caption": "A cabinet configurator in the browser: rotate, change the material and width, open the door. Recorded from the real app.", "hashtags": ["#3dconfigurator", "#webgl"] },
+      "facebook": { "caption": "A cabinet configurator in the browser: rotate, change the material and width, open the door. Recorded from the real app." }
+    },
+    "pl": {
+      "instagram": { "caption": "Konfigurator szafki w przeglądarce: obrót, zmiana materiału i szerokości, otwieranie drzwi. Nagrane z działającej aplikacji.", "hashtags": ["#konfigurator3d", "#webgl"] },
+      "facebook": { "caption": "Konfigurator szafki w przeglądarce: obrót, zmiana materiału i szerokości, otwieranie drzwi. Nagrane z działającej aplikacji." }
+    },
+    "de": {
+      "instagram": { "caption": "Ein Schrank-Konfigurator im Browser: drehen, Material und Breite ändern, Tür öffnen. Aufgenommen in der echten App.", "hashtags": ["#3dkonfigurator", "#webgl"] },
+      "facebook": { "caption": "Ein Schrank-Konfigurator im Browser: drehen, Material und Breite ändern, Tür öffnen. Aufgenommen in der echten App." }
+    }
+  }
+}

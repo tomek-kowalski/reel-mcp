@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Demo Cabinet Configurator</title>
+    <style>
+      :root { --bg: #f4f1ec; --ink: #1d1b19; --accent: #c2410c; }
+      * { box-sizing: border-box; }
+      body { margin: 0; font-family: system-ui, "Segoe UI", Roboto, Arial, sans-serif; background: var(--bg); color: var(--ink); height: 100vh; display: flex; flex-direction: column; }
+      header { padding: 18px 20px 8px; }
+      header h1 { margin: 0; font-size: 22px; letter-spacing: -0.01em; }
+      header p { margin: 4px 0 0; font-size: 14px; color: #6b645c; }
+      #stage { flex: 1; position: relative; min-height: 300px; }
+      canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+      .panel { padding: 14px 20px 22px; background: #fff; border-radius: 22px 22px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.08); }
+      .row { margin-bottom: 14px; }
+      .label { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: #8a8178; margin-bottom: 8px; display: flex; justify-content: space-between; }
+      .swatches { display: flex; gap: 10px; }
+      .swatch { width: 44px; height: 44px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; }
+      .swatch[aria-pressed="true"] { border-color: var(--accent); }
+      input[type=range] { width: 100%; accent-color: var(--accent); }
+      .buttons { display: flex; gap: 10px; }
+      button.action { flex: 1; padding: 12px; border-radius: 14px; border: 2px solid var(--ink); background: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
+      button.action[aria-pressed="true"] { background: var(--ink); color: #fff; }
+      .price { font-weight: 700; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Cabinet configurator</h1>
+      <p>Local demo application used to test website recording</p>
+    </header>
+    <div id="stage"><canvas id="view" aria-label="3D cabinet preview"></canvas></div>
+    <div class="panel">
+      <div class="row">
+        <div class="label"><span>Material</span><span id="material-name">Oak</span></div>
+        <div class="swatches">
+          <button class="swatch" data-material="oak" data-name="Oak" style="background:#c8a26b" aria-pressed="true"></button>
+          <button class="swatch" data-material="walnut" data-name="Walnut" style="background:#6b4428" aria-pressed="false"></button>
+          <button class="swatch" data-material="white" data-name="White" style="background:#f2f2ef;box-shadow:inset 0 0 0 1px #ccc" aria-pressed="false"></button>
+          <button class="swatch" data-material="sage" data-name="Sage" style="background:#8fa58a" aria-pressed="false"></button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="label"><span>Width</span><span id="width-value">80 cm</span></div>
+        <input id="width" type="range" min="40" max="160" step="10" value="80" />
+      </div>
+      <div class="row buttons">
+        <button class="action" id="door" aria-pressed="false">Open door</button>
+        <button class="action" id="module" aria-pressed="false">Add shelf</button>
+      </div>
+      <div class="label"><span>Estimate (demo data)</span><span class="price" id="price">—</span></div>
+    </div>
+    <script src="app.js"></script>
+  </body>
+</html>

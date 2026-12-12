@@ -1,0 +1,11 @@
+{
+  "name": "reels",
+  "displayName": "Reels",
+  "version": "0.1.0",
+  "description": "Create, record, preview, render and validate Facebook and Instagram Reels as real MP4 files (Remotion + Playwright + FFmpeg).",
+  "author": { "name": "Tomasz Kowalski", "url": "https://github.com/tomek-kowalski" },
+  "homepage": "https://github.com/tomek-kowalski/reel-mcp",
+  "repository": "https://github.com/tomek-kowalski/reel-mcp",
+  "license": "MIT",
+  "keywords": ["video", "reels", "instagram", "facebook", "remotion", "playwright", "ffmpeg"]
+}

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "demo-studio",
+  "companyName": "Demo Studio",
+  "website": "https://example.com",
+  "logos": { "light": "logo.svg" },
+  "colors": {
+    "primary": "#F97316",
+    "secondary": "#7C3AED",
+    "accent": "#FACC15",
+    "background": "#111018",
+    "text": "#FFFFFF"
+  },
+  "backgrounds": [
+    { "type": "mesh", "colors": ["#111018", "#7C3AED", "#F97316"] },
+    { "type": "gradient", "colors": ["#111018", "#2A1B4A"], "angle": 160, "animate": 20 }
+  ],
+  "animation": { "energy": "dynamic", "defaultTransition": "slide", "cornerRadius": 32 },
+  "tone": { "description": "Fictional brand used by the plugin's examples and tests.", "do": [], "dont": [] },
+  "defaultLanguage": "en",
+  "ctas": { "en": ["Try the demo"], "pl": ["Wypróbuj demo"], "de": ["Demo ausprobieren"] },
+  "social": { "instagram": "@demo.studio", "facebook": "Demo Studio" },
+  "hashtags": { "en": ["#demo"], "pl": ["#demo"], "de": ["#demo"] }
+}
