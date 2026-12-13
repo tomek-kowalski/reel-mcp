@@ -4,6 +4,7 @@ import { ARTIFACT_SIGNING_TSA, DEFAULT_TSA, SigningError, signingConfig, windows
 describe('code-signing configuration', () => {
   it('defaults to unsigned development builds', () => {
     expect(signingConfig({}).mode).toBe('none');
+    expect(signingConfig({ REELS_SIGNING_MODE: '' }).mode).toBe('none'); // unset GitHub variable
   });
 
   it('refuses to produce a release without signing or with a self-signed test certificate', () => {

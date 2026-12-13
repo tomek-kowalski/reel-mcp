@@ -1,24 +1,20 @@
-## Instalacja (Windows 10 / 11)
+## Instalacja (Windows 10 / 11) – wersja beta
 
-1. Pobierz plik **Claude-Reels-Setup-x64.exe** (poniżej, w sekcji Assets).
-2. Uruchom instalator i kliknij **„Zainstaluj”**.
-3. Wykonaj wymagane potwierdzenie w Claude Desktop, jeśli się pojawi.
-4. Otwórz Claude i opisz rolkę, którą chcesz przygotować.
-5. Wybierz własne zdjęcia i filmy, jeśli chcesz je wykorzystać.
+1. Pobierz plik **`claude-reels-0.3.0-win32-x64.mcpb`** (poniżej, w sekcji Assets).
+2. Przeciągnij go do okna **Claude Desktop** (albo: Settings → Extensions → Advanced settings → Install Extension…).
+3. Kliknij **Install**.
+4. Napisz w nowej rozmowie, jaką rolkę chcesz przygotować.
 
-Instalator nie jest jeszcze podpisany certyfikatem wydawcy – Windows może pokazać ostrzeżenie SmartScreen
-(„System Windows ochronił ten komputer”). Kliknij „Więcej informacji” → „Uruchom mimo to”.
+Instrukcja z ilustracjami: https://github.com/tomek-kowalski/reel-mcp/blob/main/desktop/docs/instalacja.md
+
+Rozszerzenie instaluje się w Claude Desktop, bez osobnego instalatora. Jeśli masz wersję 0.2.0 zainstalowaną programem
+`Claude-Reels-Setup-x64.exe`, najpierw ją odinstaluj (Ustawienia Windows → Aplikacje). Twoje filmy i logo firmy zostają.
 
 ## Co nowego
 
-- Instalator Windows (`Claude-Reels-Setup-x64.exe`): wykrywa Claude Desktop (wersję ze Sklepu Microsoft i klasyczną),
-  a jeśli go brakuje – proponuje instalację. Dodaje generator rolek, zachowując wszystkie inne ustawienia i dodatki,
-  sprawdza działanie i uruchamia Claude ponownie. Zawiera wszystko, co potrzebne (Node.js, przeglądarkę do renderowania,
-  FFmpeg). Standardowe odinstalowanie zachowuje Twoje filmy i identyfikację firmy.
-- Własne filmy: MP4, MOV (także z iPhone’a/HEVC), WebM, M4V, AVI, MKV – poziome, pionowe i kwadratowe.
-  Program wybiera najlepsze fragmenty, kadruje je do pionu bez rozciągania, łączy ze zdjęciami i zostawia oryginalny
-  dźwięk tam, gdzie ma sens (muzyka jest wtedy ściszana). Można wskazać cały folder z materiałami.
-- Bez pytań Zapory systemu Windows: pomocnicze serwery działają tylko na tym komputerze.
+- Instalacja bezpośrednio w Claude Desktop (plik `.mcpb`) jako główna forma instalacji.
+- Przeglądarka do renderowania jest w pakiecie: pierwsza rolka powstaje bez pobierania czegokolwiek.
+- Naprawione dwie biblioteki silnika wideo (`msvcr100.dll`, `zlib1.dll`) z uszkodzonym wpisem podpisu.
 
-Dla zaawansowanych: `claude-reels-…-win32-x64.mcpb` to pakiet rozszerzenia do ręcznej instalacji w Claude Desktop
-(Ustawienia → Rozszerzenia → Zaawansowane). Nie instaluj obu wersji. `SHA256SUMS.txt` zawiera sumy kontrolne plików.
+Pliki dla macOS i Linuksa (`darwin`, `linux`) pobierają przeglądarkę do renderowania przy pierwszym użyciu.
+`SHA256SUMS.txt` zawiera sumy kontrolne opublikowanych plików.

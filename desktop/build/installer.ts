@@ -10,6 +10,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodePng } from '../src/validation/png.ts';
+import { copyPinnedBrowser } from './browser-bundle.ts';
+import { repairTruncatedSignaturesIn } from './pe-repair.ts';
 import { peFiles, signingConfig, signUnsignedIn, verifyFiles } from './signing.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -72,19 +74,9 @@ function stageApp(): void {
 
 async function stageBrowser(): Promise<void> {
   step('rendering browser (Chrome Headless Shell, pinned by Remotion)');
-  // Let Remotion download its pinned browser into a scratch working directory, then copy it.
-  const work = join(CACHE, 'remotion-browser');
-  mkdirSync(work, { recursive: true });
-  const script = `process.chdir(${JSON.stringify(work)}); const r = await import('@remotion/renderer'); const s = await r.ensureBrowser({ logLevel: 'error' }); console.log(JSON.stringify(s));`;
-  const res = spawnSync(process.execPath, ['--input-type=module', '-e', script], { cwd: ROOT, encoding: 'utf8' });
-  if (res.status !== 0) throw new Error(`ensureBrowser failed: ${res.stderr}`);
-  const status = JSON.parse(res.stdout.trim().split('\n').pop()!) as { path: string };
-  const dir = dirname(status.path);
-  cpSync(dir, join(STAGE, 'browser'), { recursive: true });
-  const license = readdirSync(dir).find((f) => /^LICENSE/i.test(f));
-  if (license) cpSync(join(dir, license), join(STAGE, 'licenses', 'chrome-headless-shell-LICENSE.txt'));
-  const v = spawnSync(join(STAGE, 'browser', 'chrome-headless-shell.exe'), ['--version'], { encoding: 'utf8' });
-  console.log(`  ${(v.stdout || status.path).trim()}`);
+  const b = copyPinnedBrowser(ROOT, CACHE, join(STAGE, 'browser'));
+  if (b.license) cpSync(join(b.source, b.license), join(STAGE, 'licenses', 'chrome-headless-shell-LICENSE.txt'));
+  console.log(`  ${b.version}`);
 }
 
 function writeNotices(): void {
@@ -144,6 +136,7 @@ async function main(): Promise<void> {
     writeNotices();
   }
   writeIcon();
+  for (const f of repairTruncatedSignaturesIn(STAGE)) console.log(`  repaired truncated signature entry: ${f.slice(STAGE.length + 1)}`);
   const signCache = join(ROOT, '.cache', 'signing');
   const isccArgs = [`/DAppVersion=${pkg.version}`, `/DStageDir=${STAGE}`, `/O${OUT}`, '/Qp'];
   const wrapper = join(STAGE, 'sign.cmd');

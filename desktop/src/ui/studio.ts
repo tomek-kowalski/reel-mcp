@@ -25,7 +25,7 @@ interface MediaState {
 }
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const app = new App({ name: 'Claude Reels', version: '0.2.0' }, {});
+const app = new App({ name: 'Claude Reels', version: '0.3.0' }, {});
 let current: ReelState | null = null;
 let polling: ReturnType<typeof setTimeout> | null = null;
 let previewFor = '';

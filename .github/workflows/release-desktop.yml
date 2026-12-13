@@ -1,18 +1,25 @@
 name: Release desktop extension
 
-# Push a tag like "desktop-v0.3.0" (matching desktop/package.json) to publish the installer and the
-# .mcpb files on the GitHub Releases page, which is the download link for users.
+# Push a tag like "desktop-v0.3.0" (matching desktop/package.json) to publish a release. The primary
+# download is the Claude Desktop extension (.mcpb), installed from inside Claude Desktop.
 #
-# Releases are always Authenticode-signed. The run stops before anything is published when signing
-# is not configured, a signature is missing, untrusted, not SHA-256 or not timestamped.
-# Configuration (repository variables, no secrets; Azure login uses OIDC):
-#   REELS_SIGNING_MODE            artifact-signing | azure-key-vault
-#   REELS_SIGNING_SUBJECT         expected certificate subject (optional but recommended)
-#   AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID
+# Two kinds of release, decided by the repository variable REELS_SIGNING_MODE:
+#   not set                         extension-only beta: the .mcpb packages are published; the EXE
+#                                   installer is built and tested but NOT published, because an
+#                                   unsigned installer would show a Windows SmartScreen warning.
+#   artifact-signing | azure-key-vault
+#                                   signed release: every Windows binary, the .mcpb contents and the
+#                                   EXE installer are Authenticode-signed and verified; the EXE is
+#                                   published as a secondary download.
+# The EXE is never published unsigned. Signed releases stop before publishing when a signature is
+# missing, untrusted, not SHA-256 or not timestamped.
+# Signing configuration (repository variables, no secrets; Azure login uses OIDC):
+#   REELS_SIGNING_SUBJECT, AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID
 #   artifact-signing:  ARTIFACT_SIGNING_ENDPOINT, ARTIFACT_SIGNING_ACCOUNT, ARTIFACT_SIGNING_PROFILE
 #   azure-key-vault:   AZURE_KEY_VAULT_URL, AZURE_KEY_VAULT_CERTIFICATE
 # See desktop/docs/podpisywanie-kodu.md.
-# "Run workflow" (manual) is a dry run: everything is built, signed and verified, nothing is published.
+# "Run workflow" (manual) is a dry run: everything is built, signed when configured and verified;
+# nothing is published.
 on:
   push:
     tags: ['desktop-v*']
@@ -27,12 +34,11 @@ jobs:
     runs-on: windows-latest
     # The Azure federated credential trusts only this environment of this repository.
     environment: release
-    timeout-minutes: 75
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: desktop
     env:
-      REELS_REQUIRE_TRUSTED: '1'
       REELS_SIGNING_MODE: ${{ vars.REELS_SIGNING_MODE }}
       REELS_SIGNING_SUBJECT: ${{ vars.REELS_SIGNING_SUBJECT }}
       ARTIFACT_SIGNING_ENDPOINT: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
@@ -41,17 +47,23 @@ jobs:
       AZURE_KEY_VAULT_URL: ${{ vars.AZURE_KEY_VAULT_URL }}
       AZURE_KEY_VAULT_CERTIFICATE: ${{ vars.AZURE_KEY_VAULT_CERTIFICATE }}
     steps:
-      - name: Signing must be configured before anything is built
+      - name: Decide the release kind
         shell: pwsh
         run: |
           $mode = $env:REELS_SIGNING_MODE
-          if ($mode -notin @('artifact-signing', 'azure-key-vault')) {
-            throw "Code signing is not configured (REELS_SIGNING_MODE='$mode'). Releases are never published unsigned. See desktop/docs/podpisywanie-kodu.md"
+          if (-not $mode) {
+            "SIGNED=0" >> $env:GITHUB_ENV
+            Write-Host '::notice::Signing is not configured: extension-only beta (.mcpb). The EXE installer is built and tested but not published.'
+          } elseif ($mode -in @('artifact-signing', 'azure-key-vault')) {
+            if (-not '${{ vars.AZURE_CLIENT_ID }}' -or -not '${{ vars.AZURE_TENANT_ID }}' -or -not '${{ vars.AZURE_SUBSCRIPTION_ID }}') {
+              throw 'Repository variables AZURE_CLIENT_ID / AZURE_TENANT_ID / AZURE_SUBSCRIPTION_ID are missing'
+            }
+            if (-not $env:REELS_SIGNING_SUBJECT) { Write-Warning 'REELS_SIGNING_SUBJECT is not set: the publisher name is not pinned.' }
+            "SIGNED=1" >> $env:GITHUB_ENV
+            "REELS_REQUIRE_TRUSTED=1" >> $env:GITHUB_ENV
+          } else {
+            throw "REELS_SIGNING_MODE '$mode' cannot be used for releases (use artifact-signing or azure-key-vault, or leave it unset)"
           }
-          if (-not '${{ vars.AZURE_CLIENT_ID }}' -or -not '${{ vars.AZURE_TENANT_ID }}' -or -not '${{ vars.AZURE_SUBSCRIPTION_ID }}') {
-            throw 'Repository variables AZURE_CLIENT_ID / AZURE_TENANT_ID / AZURE_SUBSCRIPTION_ID are missing'
-          }
-          if (-not $env:REELS_SIGNING_SUBJECT) { Write-Warning 'REELS_SIGNING_SUBJECT is not set: the publisher name is not pinned.' }
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -61,67 +73,71 @@ jobs:
       - run: npm ci
       - run: npm run build
       - name: Install AzureSignTool (commercial certificate in Azure Key Vault)
-        if: env.REELS_SIGNING_MODE == 'azure-key-vault'
+        if: env.SIGNED == '1' && env.REELS_SIGNING_MODE == 'azure-key-vault'
         run: dotnet tool install --global AzureSignTool --version 7.0.1
       - name: Install Inno Setup if missing
         shell: pwsh
         run: if (-not (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe')) { choco install innosetup --no-progress -y }
       # Logged in as late as possible: signing happens within the token lifetime.
       - name: Azure login (OIDC, no secrets)
+        if: env.SIGNED == '1'
         uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - name: Pack .mcpb for every platform (Windows binaries signed)
+      - name: Pack .mcpb for every platform (Windows package includes the rendering browser)
         run: node build/pack.ts --target all
-      - name: Build and sign the Windows installer
+      - name: Build the Windows installer (secondary)
         run: npm run installer
       - name: Keep the signing report
-        if: always()
+        if: always() && env.SIGNED == '1'
         uses: actions/upload-artifact@v4
         with:
           name: signing-report
           path: desktop/releases/signing-report.json
           if-no-files-found: ignore
-      - name: End-to-end tests (installer, .mcpb, graphical workflow)
+      - name: End-to-end tests (.mcpb with photos and videos, installer, graphical workflow)
         run: npm run test:e2e
-      - name: Check the installer contains this version
+      - name: Check the packages contain this version
         shell: pwsh
         run: |
-          $v = (Get-Item releases/Claude-Reels-Setup-x64.exe).VersionInfo.ProductVersion
           $expected = (Get-Content package.json | ConvertFrom-Json).version
+          $v = (Get-Item releases/Claude-Reels-Setup-x64.exe).VersionInfo.ProductVersion
           if (-not $v.StartsWith($expected)) { throw "Installer version $v does not match $expected" }
-      - name: Final gate - trusted SHA-256 signature, timestamp, checksums
+          if (-not (Test-Path "releases/claude-reels-$expected-win32-x64.mcpb")) { throw "claude-reels-$expected-win32-x64.mcpb missing" }
+      - name: Final gate - signatures (signed releases) and the published file list
         shell: pwsh
         run: |
-          $exe = 'releases/Claude-Reels-Setup-x64.exe'
-          $s = Get-AuthenticodeSignature -LiteralPath $exe
-          if ($s.Status -ne 'Valid') { throw "Installer signature: $($s.Status) $($s.StatusMessage)" }
-          if (-not $s.TimeStamperCertificate) { throw 'Installer signature has no timestamp' }
-          if ($env:REELS_SIGNING_SUBJECT -and $s.SignerCertificate.Subject -ne $env:REELS_SIGNING_SUBJECT) { throw "Unexpected publisher: $($s.SignerCertificate.Subject)" }
-          $signtool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\signtool.exe' | Sort-Object FullName | Select-Object -Last 1
-          $out = & $signtool.FullName verify /pa /v $exe | Out-String
-          if ($LASTEXITCODE -ne 0) { throw "signtool verify failed:`n$out" }
-          if ($out -notmatch 'Hash of file \(sha256\)') { throw "Installer is not signed with SHA-256:`n$out" }
-          $report = Get-Content releases/signing-report.json | ConvertFrom-Json
-          if (-not $report.ok -or -not $report.requireTrusted) { throw 'signing-report.json is not a passing trusted report' }
-          Push-Location releases
-          foreach ($line in Get-Content SHA256SUMS.txt) {
-            $hash, $name = $line -split '\s+', 2
-            if ((Get-FileHash -Algorithm SHA256 -LiteralPath $name).Hash.ToLower() -ne $hash) { throw "Checksum mismatch: $name" }
+          $expected = (Get-Content package.json | ConvertFrom-Json).version
+          $files = @(Get-ChildItem releases -Filter "claude-reels-$expected-*.mcpb" | ForEach-Object Name)
+          if ($env:SIGNED -eq '1') {
+            $exe = 'releases/Claude-Reels-Setup-x64.exe'
+            $s = Get-AuthenticodeSignature -LiteralPath $exe
+            if ($s.Status -ne 'Valid') { throw "Installer signature: $($s.Status) $($s.StatusMessage)" }
+            if (-not $s.TimeStamperCertificate) { throw 'Installer signature has no timestamp' }
+            if ($env:REELS_SIGNING_SUBJECT -and $s.SignerCertificate.Subject -ne $env:REELS_SIGNING_SUBJECT) { throw "Unexpected publisher: $($s.SignerCertificate.Subject)" }
+            $signtool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\signtool.exe' | Sort-Object FullName | Select-Object -Last 1
+            $out = & $signtool.FullName verify /pa /v $exe | Out-String
+            if ($LASTEXITCODE -ne 0) { throw "signtool verify failed:`n$out" }
+            if ($out -notmatch 'Hash of file \(sha256\)') { throw "Installer is not signed with SHA-256:`n$out" }
+            $report = Get-Content releases/signing-report.json | ConvertFrom-Json
+            if (-not $report.ok -or -not $report.requireTrusted) { throw 'signing-report.json is not a passing trusted report' }
+            $files += 'Claude-Reels-Setup-x64.exe'
+            Write-Host "Signed by: $($s.SignerCertificate.Subject)"
           }
-          Pop-Location
-          Write-Host "Signed by: $($s.SignerCertificate.Subject)"
-      - name: Keep the signed files of a dry run (not published)
+          # Checksums of exactly the files that are published (computed after any signing).
+          New-Item -ItemType Directory publish -Force | Out-Null
+          $lines = foreach ($f in $files) { Copy-Item "releases/$f" publish/; "{0}  {1}" -f (Get-FileHash -Algorithm SHA256 "publish/$f").Hash.ToLower(), $f }
+          [IO.File]::WriteAllText("$PWD/publish/SHA256SUMS.txt", ($lines -join "`n") + "`n")
+          if (-not $env:SIGNED -or $env:SIGNED -ne '1') { if (Test-Path publish/*.exe) { throw 'An unsigned installer must never be published' } }
+          Get-ChildItem publish | ForEach-Object { Write-Host "publish: $($_.Name) ($([math]::Round($_.Length / 1MB, 1)) MB)" }
+      - name: Keep the files of a dry run (not published)
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
-          name: signed-dry-run
-          path: |
-            desktop/releases/*.exe
-            desktop/releases/*.mcpb
-            desktop/releases/SHA256SUMS.txt
+          name: release-dry-run
+          path: desktop/publish/
           retention-days: 7
       - name: Publish release
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/desktop-v')
@@ -129,4 +145,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" releases/Claude-Reels-Setup-x64.exe releases/*.mcpb releases/SHA256SUMS.txt --title "Claude Reels ${GITHUB_REF_NAME#desktop-v}" --notes-file RELEASE_NOTES.md
+          v="${GITHUB_REF_NAME#desktop-v}"
+          title="Claude Reels $v"
+          [ "$SIGNED" = "1" ] || title="$title (beta)"
+          # The Windows extension is uploaded first: it is the primary download.
+          gh release create "$GITHUB_REF_NAME" "publish/claude-reels-$v-win32-x64.mcpb" $(ls publish/* | grep -v "win32-x64.mcpb") --title "$title" --notes-file RELEASE_NOTES.md --latest

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="340" viewBox="0 0 760 340" font-family="Segoe UI, Arial, sans-serif">
+  <defs><marker id="a" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L12,6 L0,12 z" fill="#d97757"/></marker></defs>
+  <rect width="760" height="340" fill="#f3f2ee"/>
+  <rect x="20" y="40" width="220" height="230" rx="8" fill="#fff" stroke="#c9c6bd"/>
+  <rect x="20" y="40" width="220" height="30" rx="8" fill="#e9e6df"/>
+  <text x="34" y="61" font-size="14" fill="#3d3929">Pobrane (Downloads)</text>
+  <rect x="64" y="100" width="56" height="70" rx="6" fill="#fff4e5" stroke="#d97757" stroke-width="2"/>
+  <text x="92" y="142" font-size="13" text-anchor="middle" fill="#d97757" font-weight="600">.mcpb</text>
+  <text x="34" y="196" font-size="12" fill="#3d3929">claude-reels-0.3.0-</text>
+  <text x="34" y="212" font-size="12" fill="#3d3929">win32-x64.mcpb</text>
+  <path d="M130 135 C 260 60, 340 70, 420 140" fill="none" stroke="#d97757" stroke-width="4" stroke-dasharray="10 7" marker-end="url(#a)"/>
+  <text x="270" y="64" font-size="15" fill="#d97757" font-weight="600">przeciągnij i upuść</text>
+  <rect x="380" y="40" width="360" height="270" rx="10" fill="#faf9f5" stroke="#c9c6bd"/>
+  <rect x="380" y="40" width="360" height="32" rx="10" fill="#e9e6df"/>
+  <text x="396" y="62" font-size="14" fill="#3d3929">Claude</text>
+  <rect x="404" y="100" width="312" height="150" rx="10" fill="none" stroke="#d97757" stroke-width="2" stroke-dasharray="6 5"/>
+  <text x="560" y="170" font-size="15" text-anchor="middle" fill="#3d3929">okno Claude Desktop</text>
+  <text x="560" y="194" font-size="13" text-anchor="middle" fill="#6b6758">pojawi się podgląd rozszerzenia</text>
+  <text x="20" y="328" font-size="13" fill="#6b6758">Schemat (nie jest to zrzut ekranu). Wygląd okien zależy od wersji Windows i Claude.</text>
+</svg>

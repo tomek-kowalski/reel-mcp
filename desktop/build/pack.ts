@@ -5,6 +5,8 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { copyPinnedBrowser } from './browser-bundle.ts';
+import { repairTruncatedSignaturesIn } from './pe-repair.ts';
 import { peFiles, signingConfig, signUnsignedIn, verifyFiles } from './signing.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -47,6 +49,20 @@ export async function packTarget(name: string): Promise<string> {
   const compositor = join(stage, 'node_modules', '@remotion', `compositor-${t.os}-${t.cpu}${t.os === 'win32' ? '-msvc' : t.os === 'linux' ? '-gnu' : ''}`);
   if (!existsSync(compositor)) throw new Error(`Renderer binaries for ${name} were not installed (${compositor})`);
   rmSync(join(stage, 'package-lock.json'), { force: true });
+  if (t.os === 'win32') {
+    for (const f of repairTruncatedSignaturesIn(stage)) console.log(`repaired truncated signature entry: ${f.slice(stage.length + 1)}`);
+    // The rendering browser ships inside the package: the first render downloads nothing.
+    if (process.platform !== 'win32') throw new Error('The win32 package bundles the Windows browser and must be built on Windows');
+    const b = copyPinnedBrowser(ROOT, join(ROOT, '.cache', 'downloads'), join(stage, 'browser'));
+    mkdirSync(join(stage, 'licenses'), { recursive: true });
+    if (b.license) cpSync(join(b.source, b.license), join(stage, 'licenses', 'chrome-headless-shell-LICENSE.txt'));
+    cpSync(join(compositor, 'LICENSE.md'), join(stage, 'licenses', 'remotion-compositor-ffmpeg-LICENSE.md'));
+    console.log(`bundled ${b.version}`);
+    const server = manifest.server as { mcp_config: { env: Record<string, string> } };
+    server.mcp_config.env.CLAUDE_REELS_BROWSER = '${__dirname}/browser/chrome-headless-shell.exe';
+    manifest.long_description = String(manifest.long_description).replace(/\n\nThe extension downloads[^\n]*$/, '\n\nEverything needed to make videos is included; nothing is downloaded on first use. Videos are made from your own materials; nothing is published automatically.');
+    writeFileSync(join(stage, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+  }
   if (signing.mode !== 'none' && t.os === 'win32') {
     console.log(`signing Windows executables in the package (${signing.mode})`);
     const { skipped } = await signUnsignedIn(stage, signing, join(ROOT, '.cache', 'signing'));

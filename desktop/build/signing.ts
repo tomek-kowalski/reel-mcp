@@ -41,7 +41,7 @@ export interface SigningConfig {
 export class SigningError extends Error {}
 
 export function signingConfig(env: NodeJS.ProcessEnv = process.env): SigningConfig {
-  const mode = (env.REELS_SIGNING_MODE ?? 'none') as SigningMode;
+  const mode = (env.REELS_SIGNING_MODE || 'none') as SigningMode; // unset or empty: unsigned development build
   if (!MODES.includes(mode)) throw new SigningError(`Unknown REELS_SIGNING_MODE "${mode}"`);
   const need = (names: string[]) => {
     const missing = names.filter((n) => !env[n]);

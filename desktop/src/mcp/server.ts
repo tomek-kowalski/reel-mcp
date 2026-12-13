@@ -22,7 +22,7 @@ import { newerVersion, RELEASES_URL } from '../deps/update-check.ts';
 import { viewHtml } from './view-html.ts';
 
 export const VIEW_URI = 'ui://claude-reels/studio.html';
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 
 export const INSTRUCTIONS = `Claude Reels creates finished Facebook/Instagram Reels (real MP4 videos) for people with no technical knowledge.
 
@@ -354,7 +354,7 @@ export function createServer(): McpServer {
   );
 
   void newerVersion(VERSION).then((v) => {
-    if (v) updateNote = `A newer version of Claude Reels (${v}) is available. Mention once, briefly, that the user can download and run the new installer from ${RELEASES_URL} (their videos and settings are kept).`;
+    if (v) updateNote = `A newer version of Claude Reels (${v}) is available. Mention once, briefly, that the user can download the new version from ${RELEASES_URL} and install it the same way as before (the .mcpb file is dragged into the Claude window; their videos and settings are kept).`;
   });
   log('info', `server created (data in ${subdir()})`);
   return server;

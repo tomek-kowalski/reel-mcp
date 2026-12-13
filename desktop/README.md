@@ -10,25 +10,21 @@ Nie potrzebujesz terminala, programowania ani dodatkowych programów.
 
 ## Instalacja (jednorazowo, ok. 2 minuty)
 
-1. Pobierz plik **Claude-Reels-Setup-x64.exe**:
-   **https://github.com/tomek-kowalski/reel-mcp/releases/latest/download/Claude-Reels-Setup-x64.exe**
-2. Uruchom instalator i kliknij **„Zainstaluj”**.
-3. Wykonaj wymagane potwierdzenie w Claude Desktop, jeśli się pojawi.
-4. Otwórz Claude i opisz rolkę, którą chcesz przygotować.
-5. Wybierz własne zdjęcia i filmy, jeśli chcesz je wykorzystać.
+Claude Reels instalujesz w samej aplikacji Claude Desktop – bez osobnego instalatora.
 
-Instalator wszystko robi sam: sprawdza, czy masz Claude Desktop, dodaje do niego generator rolek
-(Twoje ustawienia i inne dodatki zostają bez zmian) i na koniec uruchamia Claude ponownie.
-Nie musisz instalować niczego więcej.
+1. Pobierz plik **`claude-reels-…-win32-x64.mcpb`** ze strony
+   **https://github.com/tomek-kowalski/reel-mcp/releases/latest**.
+2. Przeciągnij pobrany plik do okna Claude Desktop
+   (albo: **Settings → Extensions → Advanced settings → Install Extension…** i wskaż plik).
+3. Kliknij **Install**.
+4. Napisz w nowej rozmowie, jaką rolkę chcesz przygotować.
 
-**Jeśli nie masz jeszcze Claude Desktop**, instalator to wykryje i pokaże przycisk
-**„Zainstaluj Claude Desktop”**. Gdy zainstalujesz Claude i zalogujesz się, instalator sam przejdzie dalej.
+Plik zawiera wszystko, co potrzebne do tworzenia filmów (silnik wideo i przeglądarkę do renderowania),
+więc nic więcej się nie pobiera. Instrukcja z ilustracjami: [docs/instalacja.md](docs/instalacja.md).
 
-**Ostrzeżenie Windows („System Windows ochronił ten komputer”).** Instalator nie jest jeszcze podpisany
-certyfikatem wydawcy, więc Windows SmartScreen może wyświetlić ostrzeżenie. Kliknij **„Więcej informacji”**,
-a potem **„Uruchom mimo to”**. To jednorazowy krok przy pobieraniu. Także podpisany instalator nowego
-wydawcy może przez pewien czas wywoływać to ostrzeżenie, dopóki Windows nie zbierze jego reputacji.
-Pobieraj instalator tylko ze strony Releases tego repozytorium i porównaj sumę z `SHA256SUMS.txt`.
+Potrzebna jest aplikacja Claude Desktop (https://claude.ai/download), w której jesteś zalogowany.
+Jeśli masz wersję zainstalowaną wcześniej programem `Claude-Reels-Setup-x64.exe`, najpierw ją odinstaluj
+(Ustawienia Windows → Aplikacje). Nie instaluj obu wersji jednocześnie.
 
 ## Jak zrobić rolkę
 
@@ -95,9 +91,7 @@ Te potwierdzenia pochodzą od Windows albo od Claude, nie od rozszerzenia, i poj
 
 | Kiedy | Co zobaczysz | Co zrobić |
 |---|---|---|
-| Pobieranie instalatora | Windows SmartScreen: „System Windows ochronił ten komputer” (instalator nie jest jeszcze podpisany) | „Więcej informacji” → „Uruchom mimo to” |
-| Instalacja | Okno instalatora Claude Reels | „Zainstaluj” |
-| Koniec instalacji | Claude Desktop uruchamia się ponownie | Nic |
+| Instalacja | Podgląd rozszerzenia w Claude Desktop | „Install” |
 | Pierwsze użycie funkcji rozszerzenia | Claude może zapytać o zgodę na użycie narzędzia (np. „Tworzenie rolki”) | „Zezwól zawsze” (Always allow), żeby nie pytał ponownie |
 | Wybór zdjęć | Zwykłe okno „Otwórz” Windows | Zaznacz pliki, kliknij „Otwórz” |
 | Zapis filmu | Zwykłe okno „Zapisz jako” Windows | Wybierz miejsce, kliknij „Zapisz” |
@@ -107,11 +101,12 @@ Typowy przebieg to **opis + wybór zdjęć + „Zapisz film”**. Po wybraniu ma
 
 ## Aktualizacje i odinstalowanie
 
-Nowa wersja: pobierz i uruchom nowy **Claude-Reels-Setup-x64.exe** (ten sam link). Twoje filmy, zapisane logo firmy
-i inne dodatki Claude zostają bez zmian.
+Nowa wersja: gdy rozszerzenie zgłosi w rozmowie, że jest nowsza wersja, pobierz nowy plik `.mcpb` ze strony
+wydań i zainstaluj go tak samo (przeciągnij do okna Claude). Twoje filmy i zapisane logo firmy zostają.
 
-Odinstalowanie: **Ustawienia Windows → Aplikacje → Zainstalowane aplikacje → Claude Reels → Odinstaluj**.
-Usuwany jest tylko generator rolek; Twoje filmy i zdjęcia zostają.
+Odinstalowanie: **Settings → Extensions → Claude Reels → Uninstall**. Usuwany jest tylko generator rolek;
+Twoje filmy (folder **Wideo\Claude Reels**) i zdjęcia zostają. Wersję z instalatora EXE odinstalowujesz w
+**Ustawieniach Windows → Aplikacje**.
 
 ## Pomoc
 
@@ -123,9 +118,9 @@ Zgłoszenia: https://github.com/tomek-kowalski/reel-mcp/issues
 
 ## Dla programistów
 
-Dla zaawansowanych: w wydaniu jest też plik `claude-reels-…-win32-x64.mcpb` (pakiet rozszerzenia Claude Desktop),
-który można zainstalować ręcznie w Claude Desktop (Ustawienia → Rozszerzenia → Zaawansowane → Zainstaluj rozszerzenie…).
-Nie instaluj obu wersji jednocześnie.
+Główną formą instalacji jest pakiet rozszerzenia `.mcpb`. Instalator `Claude-Reels-Setup-x64.exe` jest
+drugą, pomocniczą formą: jest budowany i testowany przy każdym wydaniu, ale publikowany tylko wtedy, gdy
+skonfigurowane jest podpisywanie kodu (niepodpisany instalator wywołałby ostrzeżenie Windows).
 
 | Ścieżka | Zawartość |
 |---|---|
