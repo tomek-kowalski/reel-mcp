@@ -1,6 +1,7 @@
 name: Desktop extension
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths: ['desktop/**', '.github/workflows/desktop.yml']
@@ -92,7 +93,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: claude-reels-windows
-          path: desktop/releases
+          path: artifact
       - name: Install Claude Desktop, then Claude Reels; verify; uninstall
         shell: pwsh
-        run: ./desktop/build/ci-real-claude.ps1 -Setup desktop/releases/Claude-Reels-Setup-x64.exe
+        run: |
+          $setup = (Get-ChildItem artifact -Recurse -Filter Claude-Reels-Setup-x64.exe | Select-Object -First 1).FullName
+          if (-not $setup) { throw 'installer not found in artifact' }
+          ./desktop/build/ci-real-claude.ps1 -Setup $setup
