@@ -1,0 +1,50 @@
+{
+  "name": "reels-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Claude Desktop extension: one-click Facebook/Instagram Reels for everyone (no terminal).",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:e2e": "vitest run --project e2e",
+    "build": "node build/build.ts",
+    "pack": "node build/pack.ts",
+    "smoke": "node build/smoke.ts",
+    "check": "npm run typecheck && npm run lint && npm test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "2.0.4",
+    "@modelcontextprotocol/server": "2.5.0",
+    "@remotion/renderer": "4.0.549",
+    "playwright-core": "1.66.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@anthropic-ai/mcpb": "2.1.2",
+    "@eslint/js": "10.0.1",
+    "@modelcontextprotocol/client": "2.5.0",
+    "@modelcontextprotocol/core": "2.5.0",
+    "@remotion/bundler": "4.0.549",
+    "@remotion/fonts": "4.0.549",
+    "@remotion/layout-utils": "4.0.549",
+    "@remotion/transitions": "4.0.549",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.3",
+    "esbuild": "0.28.2",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.549",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0",
+    "vitest": "5.1.2"
+  }
+}

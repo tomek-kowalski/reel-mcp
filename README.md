@@ -1,4 +1,17 @@
-# reels — Claude Code plugin for Facebook & Instagram Reels
+# Reels for Claude
+
+This repository contains two ways to create real Facebook and Instagram Reels (MP4) with Claude:
+
+| For | What | Where |
+|---|---|---|
+| **Everyone (no technical knowledge)** | **Claude Desktop extension**: double-click to install, describe the reel, pick photos, click “Save video”. | [desktop/README.md](desktop/README.md) · [Download](https://github.com/tomek-kowalski/reel-mcp/releases/latest) |
+| Developers and power users | Claude Code plugin `reels` with full control (recordings, brand files, CLI) | below |
+
+> **Polski:** Chcesz po prostu zrobić rolkę? Zainstaluj rozszerzenie do Claude Desktop – instrukcja krok po kroku: [desktop/README.md](desktop/README.md).
+
+---
+
+## Claude Code plugin: reels
 
 `reels` turns a request like *"Create a 25-second Polish Instagram Reel presenting my 3D furniture
 configurator, record real interactions, use my brand and render it"* into a **real MP4**:

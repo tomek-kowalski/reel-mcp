@@ -26,3 +26,9 @@ tests/.tmp/
 *.log
 .DS_Store
 Thumbs.db
+
+# Desktop extension build output
+desktop/dist/
+desktop/stage/
+desktop/releases/
+desktop/icon.png

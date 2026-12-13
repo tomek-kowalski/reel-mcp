@@ -1,0 +1,63 @@
+// Packs the Claude Desktop extension (.mcpb) for a platform.
+//   node build/pack.ts [--target win32-x64|darwin-arm64|darwin-x64|linux-x64|all]
+// Run "node build/build.ts" first. Output: desktop/releases/claude-reels-<version>-<target>.mcpb
+import { spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string; dependencies: Record<string, string> };
+const TARGETS: Record<string, { os: string; cpu: string; libc?: string; platform: string }> = {
+  'win32-x64': { os: 'win32', cpu: 'x64', platform: 'win32' },
+  'darwin-arm64': { os: 'darwin', cpu: 'arm64', platform: 'darwin' },
+  'darwin-x64': { os: 'darwin', cpu: 'x64', platform: 'darwin' },
+  'linux-x64': { os: 'linux', cpu: 'x64', libc: 'glibc', platform: 'linux' },
+};
+const RUNTIME = ['@remotion/renderer', 'playwright-core'];
+
+function sh(cmd: string, args: string[], cwd: string): void {
+  // npm is a .cmd shim on Windows and needs a shell (its arguments here are constants); node does not.
+  const win = process.platform === 'win32' && cmd === 'npm';
+  const r = win ? spawnSync([cmd, ...args].join(' '), { cwd, stdio: 'inherit', shell: true }) : spawnSync(cmd, args, { cwd, stdio: 'inherit' });
+  if (r.status !== 0) throw new Error(`${cmd} ${args.join(' ')} failed (${r.status})`);
+}
+
+export function packTarget(name: string): string {
+  const t = TARGETS[name];
+  if (!t) throw new Error(`Unknown target ${name}`);
+  for (const p of ['dist/server/index.js', 'dist/ui/studio.html', 'dist/remotion-bundle/index.html', 'dist/music/upbeat.m4a', 'icon.png']) {
+    if (!existsSync(join(ROOT, p))) throw new Error(`Missing ${p}; run "node build/build.ts" first`);
+  }
+  const stage = join(ROOT, 'stage', name);
+  rmSync(stage, { recursive: true, force: true });
+  mkdirSync(stage, { recursive: true });
+  cpSync(join(ROOT, 'dist'), join(stage, 'dist'), { recursive: true });
+  cpSync(join(ROOT, 'icon.png'), join(stage, 'icon.png'));
+  const manifest = JSON.parse(readFileSync(join(ROOT, 'build', 'manifest.json'), 'utf8')) as Record<string, unknown> & { compatibility: { platforms: string[] } };
+  manifest.version = pkg.version;
+  manifest.compatibility.platforms = [t.platform];
+  writeFileSync(join(stage, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+  // Runtime dependencies only (native renderer binaries for the target platform).
+  const deps = Object.fromEntries(RUNTIME.map((d) => [d, pkg.dependencies[d]!]));
+  writeFileSync(join(stage, 'package.json'), JSON.stringify({ name: 'claude-reels-extension', version: pkg.version, private: true, type: 'module', dependencies: deps }, null, 2) + '\n');
+  sh('npm', ['install', '--omit=dev', '--no-audit', '--no-fund', '--loglevel=error', `--os=${t.os}`, `--cpu=${t.cpu}`, ...(t.libc ? [`--libc=${t.libc}`] : [])], stage);
+  const compositor = join(stage, 'node_modules', '@remotion', `compositor-${t.os}-${t.cpu}${t.os === 'win32' ? '-msvc' : t.os === 'linux' ? '-gnu' : ''}`);
+  if (!existsSync(compositor)) throw new Error(`Renderer binaries for ${name} were not installed (${compositor})`);
+  rmSync(join(stage, 'package-lock.json'), { force: true });
+  const mcpb = join(ROOT, 'node_modules', '@anthropic-ai', 'mcpb', 'dist', 'cli', 'cli.js');
+  sh(process.execPath, [mcpb, 'validate', join(stage, 'manifest.json')], ROOT);
+  const outDir = join(ROOT, 'releases');
+  mkdirSync(outDir, { recursive: true });
+  const out = join(outDir, `claude-reels-${pkg.version}-${name}.mcpb`);
+  rmSync(out, { force: true });
+  sh(process.execPath, [mcpb, 'pack', stage, out], ROOT);
+  console.log(`✓ ${out} (${(statSync(out).size / 1024 / 1024).toFixed(1)} MB)`);
+  return out;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const i = process.argv.indexOf('--target');
+  const target = i > -1 ? process.argv[i + 1]! : 'win32-x64';
+  for (const name of target === 'all' ? Object.keys(TARGETS) : [target]) packTarget(name);
+}

@@ -1,0 +1,37 @@
+name: Release desktop extension
+
+# Push a tag like "desktop-v0.2.0" (matching desktop/package.json) to publish the .mcpb files
+# on the GitHub Releases page, which is the download link for users.
+on:
+  push:
+    tags: ['desktop-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Pack for every platform
+        run: node build/pack.ts --target all
+      - name: End-to-end tests of the Windows package
+        run: npm run test:e2e
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" releases/*.mcpb --title "Claude Reels ${GITHUB_REF_NAME#desktop-v}" --notes-file RELEASE_NOTES.md

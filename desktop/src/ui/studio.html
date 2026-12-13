@@ -1,0 +1,83 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Claude Reels</title>
+    <style>
+      :root {
+        --bg: #ffffff; --fg: #1f1d1a; --muted: #6b6760; --line: #e7e3dc; --accent: #d97757; --accent-fg: #ffffff; --ok: #2f7d4f; --card: #faf8f5;
+        color-scheme: light dark;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root { --bg: #262624; --fg: #f3f1ec; --muted: #a8a39a; --line: #3a3936; --accent: #d97757; --card: #2f2e2b; }
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--fg); background: var(--bg); }
+      .wrap { padding: 16px; max-width: 760px; }
+      .row { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+      .phone { width: 230px; aspect-ratio: 9 / 16; border-radius: 18px; overflow: hidden; background: #111; flex: none; position: relative; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
+      .phone video, .phone img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .phone .spinner { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 13px; text-align: center; padding: 12px; }
+      .side { flex: 1; min-width: 240px; }
+      h1 { font-size: 17px; margin: 0 0 4px; }
+      .status { color: var(--muted); margin: 0 0 12px; min-height: 1.4em; }
+      .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; margin-bottom: 14px; }
+      .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .4s; }
+      button { font: inherit; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--fg); padding: 9px 14px; cursor: pointer; }
+      button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; font-size: 16px; padding: 11px 20px; }
+      button:disabled { opacity: .5; cursor: default; }
+      .actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 14px; }
+      .desc { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; background: var(--card); }
+      .desc header { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 13px; margin-bottom: 4px; }
+      .desc header button { padding: 4px 10px; font-size: 13px; }
+      .desc p { margin: 0; white-space: pre-wrap; font-size: 13.5px; max-height: 120px; overflow: auto; }
+      .change { display: flex; gap: 8px; margin-top: 6px; }
+      .change input { flex: 1; font: inherit; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+      .toast { color: var(--ok); font-size: 13.5px; min-height: 1.2em; margin: 0 0 8px; }
+      .note { color: var(--muted); font-size: 12.5px; margin-top: 10px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin: 10px 0; }
+      .grid figure { margin: 0; }
+      .grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; display: block; background: var(--line); }
+      .grid figcaption { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .problem { color: #b3261e; font-size: 13px; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <section id="media" hidden>
+        <h1 id="media-title"></h1>
+        <div class="grid" id="media-grid"></div>
+        <div id="media-problems"></div>
+        <div class="actions"><button id="media-more"></button></div>
+      </section>
+      <section id="reel" hidden>
+        <div class="row">
+          <div class="phone" id="phone"><div class="spinner" id="spinner">…</div></div>
+          <div class="side">
+            <h1 id="title"></h1>
+            <p class="status" id="status"></p>
+            <div class="bar" id="bar"><div id="bar-fill"></div></div>
+            <p class="toast" id="toast"></p>
+            <div class="actions" id="actions" hidden>
+              <button class="primary" id="save"></button>
+              <button id="play"></button>
+              <button id="folder"></button>
+            </div>
+            <div id="descs" hidden>
+              <div class="desc"><header><span id="fb-label"></span><button data-copy="facebook"></button></header><p id="fb"></p></div>
+              <div class="desc"><header><span id="ig-label"></span><button data-copy="instagram"></button></header><p id="ig"></p></div>
+            </div>
+            <div class="change" id="change" hidden>
+              <input id="change-input" />
+              <button id="change-send"></button>
+            </div>
+            <p class="note" id="note"></p>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>/*__STUDIO_SCRIPT__*/</script>
+  </body>
+</html>

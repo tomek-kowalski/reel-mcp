@@ -1,0 +1,41 @@
+{
+  "$schema": "https://raw.githubusercontent.com/modelcontextprotocol/mcpb/main/dist/mcpb-manifest-v0.3.schema.json",
+  "manifest_version": "0.3",
+  "name": "claude-reels",
+  "display_name": "Rolki – Facebook i Instagram (Claude Reels)",
+  "version": "0.0.0",
+  "description": "Gotowe rolki na Facebooka i Instagrama z Twoich zdjęć, filmów lub strony internetowej – wystarczy opisać, czego potrzebujesz. / Finished Facebook & Instagram Reels from your photos, videos or website.",
+  "long_description": "Napisz po prostu, jaką rolkę chcesz (np. „Przygotuj rolkę promującą nasze nowe meble”) i wskaż zdjęcia. Claude przygotuje scenariusz, animacje, napisy, muzykę i opisy, utworzy film MP4 (1080×1920) i pokaże go w rozmowie – z przyciskiem „Zapisz film”. Zmiany zamawiasz zwykłymi słowami: „zrób krótszą”, „dodaj nasze logo”, „wersja po niemiecku”.\n\nJust describe the reel you need and pick your photos. Claude writes the script, picks animations, captions and music, renders a real MP4 (1080×1920) and shows it in the chat with a Save button. Ask for changes in plain words.\n\nThe extension downloads its video engine (about 100 MB) once on first use. Videos are made from your own materials; nothing is published automatically.",
+  "author": { "name": "Tomasz Kowalski (ForeachURL)", "url": "https://foreachurl.app" },
+  "repository": { "type": "git", "url": "https://github.com/tomek-kowalski/reel-mcp" },
+  "homepage": "https://github.com/tomek-kowalski/reel-mcp",
+  "support": "https://github.com/tomek-kowalski/reel-mcp/issues",
+  "icon": "icon.png",
+  "license": "MIT",
+  "keywords": ["video", "reels", "instagram", "facebook", "marketing", "rolki"],
+  "server": {
+    "type": "node",
+    "entry_point": "dist/server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/dist/server/index.js"],
+      "env": {}
+    }
+  },
+  "tools": [
+    { "name": "add_media", "description": "Choose photos, videos, a logo or music from the computer" },
+    { "name": "analyze_website", "description": "Read texts, images and colours from a website" },
+    { "name": "create_reel", "description": "Create the finished reel video" },
+    { "name": "revise_reel", "description": "Change an existing reel" },
+    { "name": "reel_status", "description": "Progress of a reel" },
+    { "name": "save_reel", "description": "Save the video where you like" },
+    { "name": "remember_brand", "description": "Remember your company logo and colours" },
+    { "name": "show_brand", "description": "Show the saved company identity" },
+    { "name": "prepare_publication", "description": "Prepare a reel for a separate publishing tool (no publishing)" }
+  ],
+  "tools_generated": true,
+  "compatibility": {
+    "platforms": ["win32"],
+    "runtimes": { "node": ">=20.0.0" }
+  }
+}

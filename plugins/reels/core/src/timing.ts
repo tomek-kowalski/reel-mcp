@@ -98,7 +98,11 @@ export function fitDurations(
   minSceneSeconds = 1,
 ): number[] {
   const fps = config.format.fps;
-  const overlap = config.scenes.reduce((sum, _s, i) => sum + (transitionAfter(config, i)?.duration ?? 0), 0);
+  // Transitions are rounded to whole frames when rendered; use the same rounding here.
+  const overlap = config.scenes.reduce((sum, _s, i) => {
+    const t = transitionAfter(config, i);
+    return sum + (t ? secondsToFrames(t.duration, fps) / fps : 0);
+  }, 0);
   const targetSum = targetSeconds + overlap;
   const durations = config.scenes.map((s) => s.duration);
   const fixed = new Set<number>();

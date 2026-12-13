@@ -4,7 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 
 export default tseslint.config(
   {
-    ignores: ['**/node_modules/**', '**/.cache/**', 'reels-projects/**', '**/output/**', '**/previews/**', 'plugins/reels/schemas/json/**', 'coverage/**'],
+    ignores: ['desktop/**', '**/node_modules/**', '**/.cache/**', 'reels-projects/**', '**/output/**', '**/previews/**', 'plugins/reels/schemas/json/**', 'coverage/**'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
