@@ -61,14 +61,25 @@ export function signingConfig(env: NodeJS.ProcessEnv = process.env): SigningConf
   };
 }
 
-function run(cmd: string, args: string[], opts: { shell?: boolean } = {}): { code: number; out: string; stdout: string } {
-  const r = spawnSync(cmd, args, { encoding: 'utf8', windowsHide: true, shell: opts.shell ?? false, timeout: 600_000 });
+function run(cmd: string, args: string[], opts: { shell?: boolean; env?: NodeJS.ProcessEnv } = {}): { code: number; out: string; stdout: string } {
+  const r = spawnSync(cmd, args, { encoding: 'utf8', windowsHide: true, shell: opts.shell ?? false, timeout: 600_000, env: opts.env ?? process.env });
   return { code: r.status ?? -1, out: `${r.stdout ?? ''}${r.stderr ?? ''}`, stdout: r.stdout ?? '' };
+}
+
+/**
+ * Environment for Windows PowerShell 5.1. A PSModulePath inherited from PowerShell 7 (e.g. the
+ * GitHub Actions "pwsh" step shell) makes 5.1 load incompatible modules, so built-in cmdlets such as
+ * Get-AuthenticodeSignature fail; without it, 5.1 uses its own default module paths.
+ */
+export function windowsPowerShellEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const out = { ...env };
+  for (const k of Object.keys(out)) if (k.toLowerCase() === 'psmodulepath') delete out[k];
+  return out;
 }
 
 function ps(script: string): { code: number; out: string; stdout: string } {
   const enc = Buffer.from(`[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';${script}`, 'utf16le').toString('base64');
-  return run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', enc]);
+  return run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', enc], { env: windowsPowerShellEnv() });
 }
 
 const q = (s: string) => `'${s.replace(/'/g, "''")}'`;

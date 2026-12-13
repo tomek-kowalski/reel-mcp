@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARTIFACT_SIGNING_TSA, DEFAULT_TSA, SigningError, signingConfig } from '../../build/signing.ts';
+import { ARTIFACT_SIGNING_TSA, DEFAULT_TSA, SigningError, signingConfig, windowsPowerShellEnv } from '../../build/signing.ts';
 
 describe('code-signing configuration', () => {
   it('defaults to unsigned development builds', () => {
@@ -23,5 +23,11 @@ describe('code-signing configuration', () => {
     expect(a).toMatchObject({ mode: 'artifact-signing', timestampUrl: ARTIFACT_SIGNING_TSA, requireTrusted: true });
     expect(signingConfig({ REELS_SIGNING_MODE: 'certificate-store', SIGNING_CERT_SHA1: 'AB' }).timestampUrl).toBe(DEFAULT_TSA);
     expect(signingConfig({ REELS_SIGNING_MODE: 'certificate-store', SIGNING_CERT_SHA1: 'AB', REELS_TIMESTAMP_URL: 'http://ts.example' }).timestampUrl).toBe('http://ts.example');
+  });
+
+  it('starts Windows PowerShell without a PowerShell 7 module path', () => {
+    const env = windowsPowerShellEnv({ PSModulePath: 'C:\\Program Files\\PowerShell\\Modules', Path: 'x' });
+    expect(env.PSModulePath).toBeUndefined();
+    expect(env.Path).toBe('x');
   });
 });

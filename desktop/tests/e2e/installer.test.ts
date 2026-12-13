@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from 'node:path';
 import { cleanup, connect, ROOT, tempDir, text } from '../helpers.ts';
 import { ffprobe } from '../../src/validation/ffmpeg.ts';
+import { windowsPowerShellEnv } from '../../build/signing.ts';
 
 /**
  * Runs the real Windows installer (Claude-Reels-Setup-x64.exe) silently on a clean profile:
@@ -101,7 +102,7 @@ describe.runIf(windows)('Windows installer (clean profile)', () => {
   it.runIf(!!process.env.REELS_EXPECT_SIGNED_THUMBPRINT)('installs signed executables', () => {
     const files = ['unins000.exe', 'browser\\chrome-headless-shell.exe', 'app\\node_modules\\@remotion\\compositor-win32-x64-msvc\\ffmpeg.exe', 'app\\node_modules\\@remotion\\compositor-win32-x64-msvc\\remotion.exe'];
     const script = files.map((f) => `(Get-AuthenticodeSignature -LiteralPath '${join(appDir(), f)}').SignerCertificate.Thumbprint`).join(';');
-    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8' });
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', env: windowsPowerShellEnv() });
     const thumbs = r.stdout.trim().split(/\r?\n/);
     expect(thumbs).toEqual(files.map(() => process.env.REELS_EXPECT_SIGNED_THUMBPRINT!.toUpperCase()));
   });
