@@ -49,6 +49,7 @@ jobs:
     steps:
       - name: Decide the release kind
         shell: pwsh
+        working-directory: ${{ github.workspace }} # runs before checkout
         run: |
           $mode = $env:REELS_SIGNING_MODE
           if (-not $mode) {
