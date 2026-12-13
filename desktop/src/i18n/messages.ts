@@ -66,6 +66,7 @@ const M = {
     en: 'The video is being made – Claude will tell you in the chat when it is ready and open it in your player.',
     de: 'Das Video wird erstellt – Claude meldet sich im Chat, sobald es fertig ist, und öffnet es im Player.',
   },
+  ui_add_folder: { pl: 'Wybierz folder ze zdjęciami i filmami', en: 'Choose a folder with photos and videos', de: 'Ordner mit Fotos und Videos wählen' },
   ui_add_photos: { pl: 'Dodaj zdjęcia lub filmy', en: 'Add photos or videos', de: 'Fotos oder Videos hinzufügen' },
   ui_save: { pl: 'Zapisz film', en: 'Save video', de: 'Video speichern' },
   ui_open: { pl: 'Odtwórz w odtwarzaczu', en: 'Play in video player', de: 'Im Videoplayer abspielen' },

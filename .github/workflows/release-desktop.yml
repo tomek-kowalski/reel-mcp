@@ -25,13 +25,24 @@ jobs:
           cache-dependency-path: desktop/package-lock.json
       - run: npm ci
       - run: npm run build
-      - name: Pack for every platform
+      - name: Pack .mcpb for every platform
         run: node build/pack.ts --target all
-      - name: End-to-end tests of the Windows package
+      - name: Install Inno Setup if missing
+        shell: pwsh
+        run: if (-not (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe')) { choco install innosetup --no-progress -y }
+      - name: Build Windows installer
+        run: npm run installer
+      - name: End-to-end tests (installer, .mcpb, graphical workflow)
         run: npm run test:e2e
+      - name: Check the installer contains this version
+        shell: pwsh
+        run: |
+          $v = (Get-Item releases/Claude-Reels-Setup-x64.exe).VersionInfo.ProductVersion
+          $expected = (Get-Content package.json | ConvertFrom-Json).version
+          if (-not $v.StartsWith($expected)) { throw "Installer version $v does not match $expected" }
       - name: Publish release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" releases/*.mcpb --title "Claude Reels ${GITHUB_REF_NAME#desktop-v}" --notes-file RELEASE_NOTES.md
+          gh release create "$GITHUB_REF_NAME" releases/Claude-Reels-Setup-x64.exe releases/*.mcpb releases/SHA256SUMS.txt --title "Claude Reels ${GITHUB_REF_NAME#desktop-v}" --notes-file RELEASE_NOTES.md

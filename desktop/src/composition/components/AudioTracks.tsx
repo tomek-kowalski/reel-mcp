@@ -12,8 +12,9 @@ export function musicVolumeAt(frame: number, total: number, audio: ResolvedAudio
   let duck = 1;
   if (m.duckingVolume !== null) {
     const ramp = Math.max(1, m.duckingRampFrames);
-    for (const vo of audio.voiceover) {
-      const end = vo.fromFrame + (vo.durationInFrames ?? total - vo.fromFrame);
+    const ranges = [...audio.voiceover.map((vo) => ({ fromFrame: vo.fromFrame, toFrame: vo.fromFrame + (vo.durationInFrames ?? total - vo.fromFrame) })), ...(audio.duck ?? [])];
+    for (const vo of ranges) {
+      const end = vo.toFrame;
       const level = interpolate(frame, [vo.fromFrame - ramp, vo.fromFrame, end, end + ramp], [1, m.duckingVolume / m.volume, m.duckingVolume / m.volume, 1], {
         extrapolateLeft: 'clamp',
         extrapolateRight: 'clamp',

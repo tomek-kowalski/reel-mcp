@@ -9,6 +9,22 @@ export const BRIEF_VERSION = 1 as const;
 
 const shortText = (max: number) => z.string().trim().min(1).max(max);
 
+export const clipSchema = z.object({
+  id: z.string(),
+  /** Seconds in the source clip. Omit to let the editor pick the best fragment. */
+  start: z.number().min(0).optional(),
+  end: z.number().min(0).optional(),
+  /** true = keep the original sound (music is lowered), false = mute, omit = automatic. */
+  keepAudio: z.boolean().optional(),
+  speed: z.number().min(0.5).max(2).optional(),
+  /** cover = fill the frame (crops the sides of horizontal video), blur/fit/brand = show the whole frame, pan = glide across, pip = framed window. */
+  framing: z.enum(['auto', 'cover', 'blur', 'brand', 'fit', 'pan', 'pip']).optional(),
+  caption: z.string().trim().max(70).optional(),
+  /** How many fragments to use from this clip ("use more of the second video" → 2–3). */
+  fragments: z.number().int().min(1).max(4).optional(),
+});
+export type ClipSpec = z.infer<typeof clipSchema>;
+
 export const briefSchema = z.object({
   /** The user's original request, verbatim (used for language detection and the log). */
   instruction: z.string().min(1).max(4000),
@@ -29,8 +45,12 @@ export const briefSchema = z.object({
   website: z.string().trim().max(80).optional(),
   /** Asset ids (from add_media / analyze_website) in the order they should appear. */
   photos: z.array(z.string()).default([]),
-  /** Video clip asset ids. */
-  clips: z.array(z.string()).default([]),
+  /**
+   * The user's video clips, in order. Either an asset id (fully automatic editing) or an object to
+   * steer the edit: which part to use (start/end in seconds of the source), whether to keep the
+   * original sound, speed, framing and an optional caption.
+   */
+  clips: z.array(z.union([z.string(), clipSchema])).max(12).default([]),
   /** Logo asset id; when omitted the saved brand logo is used if there is one. */
   logo: z.string().optional(),
   /** Website recording asset id (from analyze_website). */

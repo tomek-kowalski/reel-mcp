@@ -1,16 +1,17 @@
-import { copyFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { sharedBrowser } from '../deps/browser.ts';
 import { log } from '../deps/logger.ts';
-import { ffmpeg, ffprobe, parseRate } from '../validation/ffmpeg.ts';
+import { ffmpeg, ffprobe, parseRate, requireBinary, runBinary } from '../validation/ffmpeg.ts';
 import { extractFrameFile } from '../validation/media-analysis.ts';
 import { decodePng } from '../validation/png.ts';
 import { detectType } from './detect.ts';
+import { analyzeVideo } from './video-analysis.ts';
 import { assetDir, newAssetId, saveAsset } from './store.ts';
 import type { Asset } from './types.ts';
 
 export const MAX_IMAGE_SIDE = 2160;
-export const MAX_VIDEO_SECONDS = 60;
+export const MAX_VIDEO_SECONDS = 300;
 export const MAX_FILE_BYTES = 2 * 1024 * 1024 * 1024;
 
 export interface ImportProblem {
@@ -145,31 +146,74 @@ export async function importImage(file: string, source: Asset['source'], origin:
   return saveAsset({ id, kind: 'image', name: basename(file), file: out, thumb, width: img.width, height: img.height, durationSeconds: null, hasAlpha: img.hasAlpha, palette: img.palette, source, origin, createdAt: new Date().toISOString() });
 }
 
+const HDR_TRANSFERS = new Set(['smpte2084', 'arib-std-b67']);
+
+/** Variable frame rate: frame-to-frame time steps in the first 10 s differ noticeably. */
+export async function hasVariableFrameRate(file: string): Promise<boolean> {
+  const r = await runBinary(requireBinary('ffprobe'), ['-v', 'error', '-select_streams', 'v:0', '-read_intervals', '%+10', '-show_entries', 'packet=pts_time', '-of', 'csv=p=0', file], { timeoutMs: 60_000 });
+  const times = r.stdout.toString('utf8').split(/\r?\n/).map(Number).filter((n) => Number.isFinite(n)).sort((a, b) => a - b);
+  if (times.length < 6) return false;
+  const steps = times.slice(1).map((t, i) => t - times[i]!).filter((d) => d > 0);
+  const min = Math.min(...steps);
+  const max = Math.max(...steps);
+  return max > min * 1.5 && max - min > 0.01;
+}
+
+/**
+ * Imports a video: inspects it (codecs, rotation, frame rate, HDR), uses the original file directly
+ * when it is already browser-friendly (never modified, never copied), otherwise makes a normalized
+ * H.264 copy, then analyses the footage and extracts representative frames.
+ */
 async function importVideo(file: string, source: Asset['source'], origin: string): Promise<Asset> {
   const id = newAssetId();
   const dir = assetDir(id);
   const probe = await ffprobe(file);
   const v = probe.streams.find((s) => s.codec_type === 'video');
   if (!v) throw new Error('no video stream');
+  const a = probe.streams.find((s) => s.codec_type === 'audio');
   const duration = Number(probe.format.duration ?? v.duration ?? 0);
-  const rotated = v.side_data_list?.some((d) => typeof d.rotation === 'number' && d.rotation !== 0) ?? false;
+  const sideRotation = v.side_data_list?.find((d) => typeof d.rotation === 'number')?.rotation as number | undefined;
+  const rotation = Math.round(sideRotation ?? Number(v.tags?.rotate ?? 0)) % 360;
+  const rFps = parseRate(v.r_frame_rate) ?? 30;
+  const avgFps = parseRate(v.avg_frame_rate) ?? rFps;
+  const vfr = Math.abs(rFps - avgFps) > 0.5 || (await hasVariableFrameRate(file));
+  const transfer = (v as { color_transfer?: string }).color_transfer ?? null;
+  const hdr = transfer !== null && HDR_TRANSFERS.has(transfer);
   const longSide = Math.max(v.width ?? 0, v.height ?? 0);
-  const fps = parseRate(v.avg_frame_rate) ?? 30;
-  const out = join(dir, 'media.mp4');
-  const canCopy = v.codec_name === 'h264' && v.pix_fmt === 'yuv420p' && longSide <= 1920 && !rotated && duration <= MAX_VIDEO_SECONDS && /mp4|mov/.test(probe.format.format_name);
-  if (canCopy) copyFileSync(file, out);
-  else {
-    // Re-encode to a browser-friendly H.264 file: upright, ≤1920 px, ≤60 s, ≤60 fps.
-    const scale = longSide > 1920 ? ['-vf', (v.width ?? 0) >= (v.height ?? 0) ? 'scale=1920:-2' : 'scale=-2:1920'] : ['-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2'];
-    await ffmpeg(['-y', '-i', file, '-t', String(MAX_VIDEO_SECONDS), ...scale, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', String(Math.min(60, Math.round(fps))), '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', out]);
+  const container = probe.format.format_name;
+  const audioOk = !a || a.codec_name === 'aac' || a.codec_name === 'mp3';
+  const compatible = v.codec_name === 'h264' && v.pix_fmt === 'yuv420p' && longSide <= 1920 && rotation === 0 && !vfr && !hdr && /mp4|mov/.test(container) && duration <= MAX_VIDEO_SECONDS && audioOk;
+  let out = file;
+  if (!compatible) {
+    out = join(dir, 'media.mp4');
+    const filters: string[] = [];
+    if (hdr) filters.push('zscale=t=linear:npl=100', 'format=gbrpf32le', 'zscale=p=bt709', 'tonemap=hable', 'zscale=t=bt709:m=bt709:r=tv');
+    // Rotation is applied automatically by FFmpeg (autorotate); then limit size and use even dimensions.
+    filters.push(`scale='if(gt(iw,ih),min(1920,iw),-2)':'if(gt(iw,ih),-2,min(1920,ih))'`, 'scale=trunc(iw/2)*2:trunc(ih/2)*2', 'format=yuv420p');
+    const fps = Math.min(60, Math.max(24, Math.round(avgFps)));
+    await ffmpeg(['-y', '-i', file, '-t', String(MAX_VIDEO_SECONDS), '-vf', filters.join(','), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-r', String(fps), ...(a ? ['-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2'] : ['-an']), '-movflags', '+faststart', out], 1_800_000);
   }
   const p2 = await ffprobe(out);
   const v2 = p2.streams.find((s) => s.codec_type === 'video')!;
-  const thumbPng = join(dir, 'thumb.png');
-  await extractFrameFile(out, Math.min(1, Number(p2.format.duration ?? 1) / 2), thumbPng, 480);
-  const img = await processImage(readFileSync(thumbPng), 'image/png', 480);
+  const hasAudio = p2.streams.some((s) => s.codec_type === 'audio');
+  const dur2 = Number(p2.format.duration ?? 0);
+  const { samples: _samples, ...analysis } = await analyzeVideo(out, dur2, hasAudio);
+  // Representative frames: best moment plus the start of each candidate fragment.
+  // Round down and stay clear of the very last frame (seeking past it yields no image).
+  const times = [...new Set([analysis.bestFrameTime, ...analysis.segments.map((s) => s.start + 0.4)].map((t) => Math.max(0, Math.floor(Math.min(dur2 - 0.25, t) * 10) / 10)))].slice(0, 4);
+  const keyframes: Array<{ t: number; file: string }> = [];
+  for (const [i, t] of times.entries()) {
+    const png = join(dir, `key-${i}.png`);
+    await extractFrameFile(out, t, png, 640);
+    const img = await processImage(readFileSync(png), 'image/png', 640);
+    const jpg = join(dir, `key-${i}.jpg`);
+    writeFileSync(jpg, Buffer.from(img.data, 'base64'));
+    rmSync(png, { force: true });
+    keyframes.push({ t, file: jpg });
+  }
+  const thumbImg = await processImage(readFileSync(keyframes[0]!.file), 'image/jpeg', 480);
   const thumb = join(dir, 'thumb.jpg');
-  writeFileSync(thumb, Buffer.from(img.thumb, 'base64'));
+  writeFileSync(thumb, Buffer.from(thumbImg.thumb, 'base64'));
   return saveAsset({
     id,
     kind: 'video',
@@ -178,12 +222,13 @@ async function importVideo(file: string, source: Asset['source'], origin: string
     thumb,
     width: v2.width ?? null,
     height: v2.height ?? null,
-    durationSeconds: Number(p2.format.duration ?? 0) || null,
+    durationSeconds: dur2 || null,
     hasAlpha: false,
-    palette: img.palette,
+    palette: thumbImg.palette,
     source,
     origin,
     createdAt: new Date().toISOString(),
+    video: { container, codec: v.codec_name ?? 'unknown', audioCodec: a?.codec_name ?? null, fps: Math.round(avgFps * 100) / 100, variableFrameRate: vfr, rotation, hdr, colorTransfer: transfer, normalized: !compatible, analysis, keyframes },
   });
 }
 

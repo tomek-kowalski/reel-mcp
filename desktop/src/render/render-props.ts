@@ -207,7 +207,11 @@ export function buildRenderProps(input: BuildPropsInput): { props: ReelRenderPro
       style: config.captions.style,
       cues: input.onlyScene ? [] : cuesForLanguage(config, language, total),
     },
-    audio: { music, voiceover },
+    audio: {
+      music,
+      voiceover,
+      duck: scenes.flatMap((s, i) => (s.type === 'video-clip' && (s.props as { muted?: boolean }).muted === false ? [{ fromFrame: timings[i]!.from, toFrame: timings[i]!.from + timings[i]!.durationInFrames }] : [])),
+    },
     assets,
     media: input.media,
     timelines,

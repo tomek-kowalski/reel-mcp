@@ -38,6 +38,11 @@ async function buildServer(): Promise<void> {
   });
 }
 
+async function buildInstallerHelper(): Promise<void> {
+  step('installer helper');
+  await build({ entryPoints: [join(ROOT, 'src', 'installer', 'configure.ts')], outfile: join(DIST, 'installer', 'configure.mjs'), bundle: true, platform: 'node', format: 'esm', target: 'node20', logLevel: 'warning' });
+}
+
 async function buildUi(): Promise<void> {
   step('chat view');
   const r = await build({ entryPoints: [join(ROOT, 'src', 'ui', 'studio.ts')], bundle: true, platform: 'browser', format: 'iife', target: 'es2022', minify: true, write: false, legalComments: 'none', logLevel: 'warning' });
@@ -105,6 +110,7 @@ async function main(): Promise<void> {
   mkdirSync(DIST, { recursive: true });
   await buildServer();
   await buildUi();
+  await buildInstallerHelper();
   if (!args.has('--skip-remotion') || !existsSync(join(DIST, 'remotion-bundle', 'index.html'))) await buildRemotion();
   if (!args.has('--skip-music') || !existsSync(join(DIST, 'music', 'upbeat.m4a'))) await buildMusic();
   buildIcon();

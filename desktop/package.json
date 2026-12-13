@@ -1,6 +1,6 @@
 {
   "name": "reels-desktop",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Claude Desktop extension: one-click Facebook/Instagram Reels for everyone (no terminal).",
   "type": "module",
@@ -17,7 +17,8 @@
     "build": "node build/build.ts",
     "pack": "node build/pack.ts",
     "smoke": "node build/smoke.ts",
-    "check": "npm run typecheck && npm run lint && npm test"
+    "check": "npm run typecheck && npm run lint && npm test",
+    "installer": "node build/installer.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/ext-apps": "2.0.4",

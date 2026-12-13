@@ -18,11 +18,15 @@ function coverTitle(props: ReelRenderProps): string {
   return props.brand.companyName;
 }
 
-function coverMedia(props: ReelRenderProps): string | null {
+function coverMedia(props: ReelRenderProps): { source: string; startFrom: number } | null {
   for (const s of props.scenes) {
     const p = s.props as Record<string, unknown>;
-    if ((s.type === 'product-demo' || s.type === 'website-demo') && typeof p.source === 'string') return p.source;
-    if (s.type === 'product-intro' && typeof p.image === 'string') return p.image;
+    if (s.type === 'product-intro' && typeof p.image === 'string') return { source: p.image, startFrom: 0 };
+  }
+  for (const s of props.scenes) {
+    const p = s.props as Record<string, unknown>;
+    if (s.type === 'video-clip' && typeof p.source === 'string') return { source: p.source, startFrom: Number(p.startFrom ?? 0) + 1 };
+    if ((s.type === 'product-demo' || s.type === 'website-demo') && typeof p.source === 'string') return { source: p.source, startFrom: 0 };
   }
   return null;
 }
@@ -44,7 +48,7 @@ export const Cover: React.FC<ReelRenderProps> = (props) => {
         <Background spec={props.cover?.background ?? undefined} seed={1} />
         {media && (
           <div style={{ position: 'absolute', top: gridTop + gridH * 0.38, left: width * 0.14, width: width * 0.72, height: gridH * 0.56, borderRadius: props.brand.cornerRadius, overflow: 'hidden', boxShadow: '0 40px 90px rgba(0,0,0,0.55)', transform: 'rotate(-3deg)' }}>
-            <MediaView source={media} fit="cover" />
+            <MediaView source={media.source} startFrom={media.startFrom} fit="cover" />
           </div>
         )}
         <Vignette strength={0.3} />

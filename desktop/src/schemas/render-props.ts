@@ -95,6 +95,8 @@ export interface ResolvedAudio {
     gain: number;
   };
   voiceover: Array<{ src: string; fromFrame: number; durationInFrames: number | null; volume: number }>;
+  /** Frames where original clip sound plays; music is ducked there. */
+  duck: Array<{ fromFrame: number; toFrame: number }>;
 }
 
 /** Everything a composition needs; produced by core/src/render-props.ts per language variant. */

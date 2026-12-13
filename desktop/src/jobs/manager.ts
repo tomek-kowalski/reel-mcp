@@ -165,7 +165,7 @@ async function runVersion(reel: Reel, v: ReelVersion): Promise<void> {
       if ((e as Error).message === 'ENOSPC') throw e;
     }
     const { brief } = v;
-    const ids = [...brief.photos, ...brief.clips, brief.logo, brief.websiteRecording, brief.music].filter((x): x is string => Boolean(x));
+    const ids = [...brief.photos, ...brief.clips.map((c) => (typeof c === 'string' ? c : c.id)), brief.logo, brief.websiteRecording, brief.music].filter((x): x is string => Boolean(x));
     const assets = getAssets(ids);
     const missing = ids.filter((id) => !assets.has(id) && !['calm', 'upbeat', 'elegant', 'none'].includes(id));
     if (missing.length) v.notes.push(`missing-assets:${missing.join(',')}`);
@@ -181,7 +181,7 @@ async function runVersion(reel: Reel, v: ReelVersion): Promise<void> {
     stage(reel, v, 'stage_compose');
     const plan = planReel({ brief: { ...brief, logo: logoId }, language: lang, assets, brand, music, narration });
     v.notes.push(...plan.notes);
-    const files: Array<{ rel: string; source: string }> = [...plan.files.entries()].map(([id, rel]) => ({ rel, source: assets.get(id)!.file }));
+    const files: Array<{ rel: string; source: string }> = [...plan.files.entries()].map(([rel, source]) => ({ rel, source }));
     if (music) files.push({ rel: `assets/music${music.file.slice(music.file.lastIndexOf('.'))}`, source: music.file });
     if (narration) files.push({ rel: 'assets/narration.wav', source: narration.file });
 

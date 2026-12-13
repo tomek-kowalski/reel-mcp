@@ -4,10 +4,10 @@ This repository contains two ways to create real Facebook and Instagram Reels (M
 
 | For | What | Where |
 |---|---|---|
-| **Everyone (no technical knowledge)** | **Claude Desktop extension**: double-click to install, describe the reel, pick photos, click “Save video”. | [desktop/README.md](desktop/README.md) · [Download](https://github.com/tomek-kowalski/reel-mcp/releases/latest) |
+| **Everyone (no technical knowledge)** | **Windows installer** for Claude Desktop: run it, click “Install”, describe the reel, pick photos and videos, click “Save video”. | [desktop/README.md](desktop/README.md) · [Download Claude-Reels-Setup-x64.exe](https://github.com/tomek-kowalski/reel-mcp/releases/latest/download/Claude-Reels-Setup-x64.exe) |
 | Developers and power users | Claude Code plugin `reels` with full control (recordings, brand files, CLI) | below |
 
-> **Polski:** Chcesz po prostu zrobić rolkę? Zainstaluj rozszerzenie do Claude Desktop – instrukcja krok po kroku: [desktop/README.md](desktop/README.md).
+> **Polski:** Chcesz po prostu zrobić rolkę? Pobierz [Claude-Reels-Setup-x64.exe](https://github.com/tomek-kowalski/reel-mcp/releases/latest/download/Claude-Reels-Setup-x64.exe), uruchom i kliknij „Zainstaluj”. Instrukcja: [desktop/README.md](desktop/README.md).
 
 ---
 

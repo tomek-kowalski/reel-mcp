@@ -1,9 +1,12 @@
+import { keepServersLocal } from '../deps/loopback.ts';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { closeSharedBrowser, enterDataDir } from '../deps/browser.ts';
 import { log } from '../deps/logger.ts';
 import { createServer } from './server.ts';
 
 // Entry point started by Claude Desktop. stdout belongs to the MCP protocol: never print to it.
+// No network listeners outside this computer (avoids Windows Firewall prompts).
+keepServersLocal();
 enterDataDir();
 process.on('uncaughtException', (e) => log('error', 'uncaught exception', e));
 process.on('unhandledRejection', (e) => log('error', 'unhandled rejection', e));

@@ -25,7 +25,7 @@ interface MediaState {
 }
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const app = new App({ name: 'Claude Reels', version: '0.1.0' }, {});
+const app = new App({ name: 'Claude Reels', version: '0.2.0' }, {});
 let current: ReelState | null = null;
 let polling: ReturnType<typeof setTimeout> | null = null;
 let previewFor = '';
@@ -58,6 +58,7 @@ function labels() {
   setText('change-send', ui.ui_change_send ?? 'Change');
   setText('media-more', ui.ui_add_photos ?? 'Add');
   setText('media-title', ui.ui_selected ?? '');
+  setText('media-folder', ui.ui_add_folder ?? 'Folder');
 }
 
 function renderMedia(s: MediaState) {
@@ -219,14 +220,16 @@ $('change-send').addEventListener('click', () => void sendChange());
 $('change-input').addEventListener('keydown', (e) => {
   if ((e as KeyboardEvent).key === 'Enter') void sendChange();
 });
-$('media-more').addEventListener('click', async () => {
-  const r = (await call('ui_add_media', { language: ui.__lang ?? 'pl' })) as unknown as MediaState;
+const addMore = async (folder: boolean) => {
+  const r = (await call('ui_add_media', { language: ui.__lang ?? 'pl', folder })) as unknown as MediaState;
   if (r.kind === 'media') {
     renderMedia(r);
     if (r.assets.length) {
       await app.updateModelContext({ content: [{ type: 'text', text: `The user added more files in the view: ${r.assets.map((a) => `${a.id} (${a.kind} "${a.name}")`).join(', ')}` }] }).catch(() => undefined);
     }
   }
-});
+};
+$('media-more').addEventListener('click', () => void addMore(false));
+$('media-folder').addEventListener('click', () => void addMore(true));
 
 void app.connect();

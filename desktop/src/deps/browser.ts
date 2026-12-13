@@ -22,6 +22,9 @@ export class SetupError extends Error {
 /** Ensures the browser exists; returns its executable path. Safe to call concurrently. */
 export function ensureRenderingBrowser(onFirstDownload?: () => void): Promise<string> {
   if (ensured) return ensured;
+  // The Windows installer ships a pinned browser; use it and never download.
+  const bundled = process.env.CLAUDE_REELS_BROWSER;
+  if (bundled && existsSync(bundled)) return (ensured = Promise.resolve(bundled));
   ensured = (async () => {
     enterDataDir();
     const { ensureBrowser, getBrowserStatus } = (await import('@remotion/renderer')) as unknown as {

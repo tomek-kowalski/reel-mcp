@@ -250,6 +250,27 @@ const outroProps = z.object({
   showWebsite: z.boolean().default(true),
 });
 
+/**
+ * Full-frame clip of the user's own footage. framing decides how horizontal or square footage
+ * fills the vertical frame: cover (crop around focusX/focusY), blur (whole frame over a blurred
+ * copy), brand (whole frame on the brand background), fit (letterbox), pan (animated reframing
+ * across a wide shot), pip (framed window).
+ */
+const videoClipProps = z.object({
+  source: assetRefSchema,
+  /** Seconds into the source where the scene starts. */
+  startFrom: z.number().min(0).default(0),
+  playbackRate: z.number().min(0.5).max(2).default(1),
+  framing: z.enum(['cover', 'blur', 'brand', 'fit', 'pan', 'pip']).default('cover'),
+  focusX: z.number().min(0).max(1).default(0.5),
+  focusY: z.number().min(0).max(1).default(0.5),
+  caption: localizedTextSchema.optional(),
+  captionPosition: z.enum(['top', 'bottom']).default('top'),
+  /** Keep the clip's original sound. */
+  muted: z.boolean().default(true),
+  volume: z.number().min(0).max(2).default(1),
+});
+
 export const sceneSchema = z.discriminatedUnion('type', [
   z.object({ ...baseScene, type: z.literal('hook'), props: hookProps }),
   z.object({ ...baseScene, type: z.literal('title'), props: titleProps }),
@@ -267,6 +288,7 @@ export const sceneSchema = z.discriminatedUnion('type', [
   z.object({ ...baseScene, type: z.literal('logo-reveal'), props: logoRevealProps }),
   z.object({ ...baseScene, type: z.literal('cta'), props: ctaProps }),
   z.object({ ...baseScene, type: z.literal('outro'), props: outroProps }),
+  z.object({ ...baseScene, type: z.literal('video-clip'), props: videoClipProps }),
 ]);
 export type Scene = z.infer<typeof sceneSchema>;
 export type SceneInput = z.input<typeof sceneSchema>;

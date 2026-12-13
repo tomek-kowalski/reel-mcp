@@ -46,5 +46,10 @@ export function describeAsset(a: Asset): string {
   const dims = a.width && a.height ? `${a.width}×${a.height}` : '';
   const dur = a.durationSeconds ? `${a.durationSeconds.toFixed(1)} s` : '';
   const orient = a.width && a.height ? (a.height > a.width * 1.1 ? 'portrait' : a.width > a.height * 1.1 ? 'landscape' : 'square') : '';
-  return `${a.id}: ${a.kind} "${a.name}" ${[dims, orient, dur, a.hasAlpha ? 'transparent (logo-like)' : ''].filter(Boolean).join(', ')}`;
+  const base = `${a.id}: ${a.kind} "${a.name}" ${[dims, orient, dur, a.hasAlpha ? 'transparent (logo-like)' : ''].filter(Boolean).join(', ')}`;
+  const v = a.video;
+  if (!v) return base;
+  const sound = v.analysis.hasAudio ? `sound ${Math.round(v.analysis.soundRatio * 100)}% of the time` : 'no sound';
+  const frag = v.analysis.segments.map((g) => `${g.start.toFixed(1)}–${g.end.toFixed(1)} s`).join(', ');
+  return `${base}, ${sound}; suggested fragments: ${frag || 'whole clip'}`;
 }

@@ -9,7 +9,7 @@ import type { Asset } from '../assets/types.ts';
 import { analyzeWebsite } from '../assets/website.ts';
 import { brandUpdateSchema, defaultBrand, saveBrand } from '../brand/store.ts';
 import { briefPatchSchema, briefSchema } from '../creative/brief.ts';
-import { chooseFiles, chooseSavePath, copyToClipboard, openWithDefaultApp, revealInFolder } from '../deps/desktop.ts';
+import { chooseFiles, chooseFolderMedia, chooseSavePath, copyToClipboard, openWithDefaultApp, revealInFolder } from '../deps/desktop.ts';
 import { log } from '../deps/logger.ts';
 import { subdir } from '../deps/paths.ts';
 import { detectLanguage } from '../i18n/detect.ts';
@@ -18,17 +18,18 @@ import { allMessages, t, type Lang } from '../i18n/messages.ts';
 const uiMessages = (lang: string) => ({ ...allMessages(lang), __lang: lang });
 import { createReel, getReel, latest, markUiSeen, reviseReel, waitFor, type Reel, type ReelVersion } from '../jobs/manager.ts';
 import { writePublishHandoff } from '../publish/handoff.ts';
+import { newerVersion, RELEASES_URL } from '../deps/update-check.ts';
 import { viewHtml } from './view-html.ts';
 
 export const VIEW_URI = 'ui://claude-reels/studio.html';
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 export const INSTRUCTIONS = `Claude Reels creates finished Facebook/Instagram Reels (real MP4 videos) for people with no technical knowledge.
 
 How to work:
 - Do everything automatically. Never mention files formats, folders, settings, JSON, rendering, FFmpeg or other technical terms. Ask a question only when essential information is genuinely missing (e.g. there are no photos, no website and no product description at all).
 - Reply in the user's language (Polish, English or German).
-- Materials: when the user attached or mentions photos/videos, call add_media (it opens the normal "choose files" window so they can pick the same files from their computer; pass "paths" when you already know file paths). For a website address call analyze_website. Look at the returned images to understand the subject.
+- Materials: when the user attached or mentions photos or videos (also "I have my own videos"), call add_media (it opens the normal "choose files" window so they can pick the same files from their computer; pass "paths" when you already know file paths). For a website address call analyze_website. Look at the returned images to understand the subject.
 - Then call create_reel once with a complete brief: headline, key points, call to action and both social descriptions written by you in the video language, using only facts from the user's words, their materials or the website. Never invent features, prices, numbers or testimonials.
 - The chat shows progress, the finished video, a Save button and copyable descriptions automatically. Do not ask for confirmation between steps. If create_reel says the reel is still being created, call reel_status every ~30 seconds until it is ready, then briefly tell the user it is ready (the video is also saved in their Videos folder).
 - Changes ("shorter", "add our logo", "change the music", "more product photos", "more dynamic", "German version") → call revise_reel with only the changed fields (e.g. targetSeconds, logo, music, photos, style, or language plus translated texts).
@@ -36,6 +37,13 @@ How to work:
 - The videos are assembled from the user's own materials (no AI-generated footage). Publishing to Facebook/Instagram is not done by this tool.`;
 
 const textContent = (text: string) => ({ type: 'text' as const, text });
+
+/** Images Claude looks at: the thumbnail, or for videos up to three frames (times are in the text). */
+function assetImages(a: Asset): Array<{ type: 'image'; data: string; mimeType: string }> {
+  if (a.video?.keyframes.length) return a.video.keyframes.slice(0, 3).filter((k) => existsSync(k.file)).map((k) => ({ type: 'image' as const, data: readFileSync(k.file).toString('base64'), mimeType: 'image/jpeg' }));
+  const t = thumbContent(a);
+  return t ? [t] : [];
+}
 
 function thumbContent(a: Asset): { type: 'image'; data: string; mimeType: string } | null {
   if (!a.thumb || !existsSync(a.thumb)) return null;
@@ -85,6 +93,8 @@ export function reelView(reel: Reel, v: ReelVersion) {
   };
 }
 
+let updateNote: string | null = null;
+
 function reelText(reel: Reel, v: ReelVersion): string {
   const r = v.result;
   if (v.status === 'failed') return `Reel ${reel.reelId} (version ${v.version}) could not be created. Tell the user: ${v.error}`;
@@ -95,6 +105,7 @@ function reelText(reel: Reel, v: ReelVersion): string {
     `It is saved in the user's Videos folder ("Claude Reels/${basename(r.folder)}"). The chat window shows the video, a Save button and copy buttons.`,
     `Facebook description:\n${r.facebookText}`,
     `Instagram description:\n${r.instagramText}`,
+    updateNote,
     notes.length ? `Internal notes (explain simply only if relevant): ${notes.join(', ')}. voice-unavailable = no voice for this language is installed on the computer, so the video has no narration; music-unavailable = built-in music missing.` : '',
   ]
     .filter(Boolean)
@@ -121,18 +132,19 @@ export function createServer(): McpServer {
     {
       title: 'Add photos or videos',
       description:
-        'Adds the user\'s photos, videos, logo or music. Without "paths" it opens the normal "choose files" window on the user\'s computer (use this when the user attached or mentioned photos). Returns asset ids and small previews you can look at to understand the subject. Files are converted and resized automatically.',
+        'Adds the user\'s photos, videos (MP4, MOV, WebM, M4V, AVI, MKV, phone recordings), logo or music. Without "paths" it opens the normal "choose files" window on the user\'s computer (folder: true lets them pick a whole folder). Use it whenever the user has or mentions their own photos or videos — files attached in the chat cannot be read by this tool, so ask them to pick the same files in the window. Returns asset ids, previews and for videos representative frames with times, sound and suggested fragments, so you can decide which parts to use. Originals are never changed.',
       inputSchema: z.object({
         paths: z.array(z.string()).max(40).optional().describe('Known file paths (optional). Omit to let the user choose files.'),
         purpose: z.enum(['photos', 'logo', 'music']).default('photos'),
+        folder: z.boolean().default(false).describe('Let the user pick a whole folder of photos and videos instead of single files'),
         language: z.enum(['pl', 'en', 'de']).optional().describe("The user's language, for the window title"),
       }),
       annotations: { readOnlyHint: false, openWorldHint: false },
       _meta: ui,
     },
-    async ({ paths, purpose, language }) => {
+    async ({ paths, purpose, language, folder }) => {
       const lang = (language ?? 'pl') as Lang;
-      const chosen = paths && paths.length > 0 ? paths : await chooseFiles({ title: t('ui_add_photos', lang), kind: purpose === 'logo' ? 'image' : purpose === 'music' ? 'audio' : 'media', multiple: purpose === 'photos' });
+      const chosen = paths && paths.length > 0 ? paths : folder ? await chooseFolderMedia(t('ui_add_folder', lang)) : await chooseFiles({ title: t('ui_add_photos', lang), kind: purpose === 'logo' ? 'image' : purpose === 'music' ? 'audio' : 'media', multiple: purpose === 'photos' });
       if (chosen.length === 0) return { content: [textContent('The user closed the file window without choosing files. Ask whether they want to add photos or use a website address instead.')], structuredContent: { kind: 'media', assets: [], problems: [], ui: uiMessages(lang) } };
       const { assets, problems } = await importFiles(chosen, 'user');
       const content: Array<ReturnType<typeof textContent> | { type: 'image'; data: string; mimeType: string }> = [
@@ -140,9 +152,10 @@ export function createServer(): McpServer {
           [`Prepared ${assets.length} file(s) for purpose "${purpose}":`, ...assets.map(describeAsset), problems.length ? `Problems (tell the user briefly): ${problems.map((p) => problemText(p, lang)).join(' ')}` : ''].filter(Boolean).join('\n'),
         ),
       ];
-      for (const a of assets.slice(0, 8)) {
-        const img = thumbContent(a);
-        if (img) content.push(img);
+      let images = 0;
+      for (const a of assets) {
+        for (const img of assetImages(a)) if (images++ < 14) content.push(img);
+        if (a.video?.keyframes.length) content.push(textContent(`Frames above for ${a.id} at ${a.video.keyframes.slice(0, 3).map((k) => `${k.t.toFixed(1)} s`).join(', ')}.`));
       }
       return { content, structuredContent: { kind: 'media', assets: assets.map(assetView), problems: problems.map((p) => problemText(p, lang)), ui: uiMessages(lang) } };
     },
@@ -193,7 +206,7 @@ export function createServer(): McpServer {
     {
       title: 'Create the reel',
       description:
-        'Creates the finished vertical MP4 reel (1080×1920, 30 fps) from your brief: plans scenes, animations, captions, music, branding and length automatically, renders, checks quality and writes the Facebook and Instagram descriptions. Call it once per request; progress and the video appear in the chat automatically.',
+        'Creates the finished vertical MP4 reel (1080×1920, 30 fps) from your brief: plans scenes, animations, captions, music, branding and length automatically, edits the user\'s video clips (best fragments, framing for vertical, original sound where useful, mixed with photos), renders, checks quality and writes the Facebook and Instagram descriptions. Clips may be plain asset ids (automatic) or objects with start/end/keepAudio/framing/caption when you saw in the frames which part matters. Call it once per request; progress and the video appear in the chat automatically.',
       inputSchema: briefSchema,
       annotations: { readOnlyHint: false, openWorldHint: false },
       _meta: ui,
@@ -212,7 +225,7 @@ export function createServer(): McpServer {
     {
       title: 'Change the reel',
       description:
-        'Makes a new version of an existing reel with the requested changes. Send only changed brief fields: shorter/longer → targetSeconds; "more dynamic" → style "dynamic"; new music → music ("calm", "upbeat", "elegant", "none" or an audio asset id); add logo → logo asset id; more product photos → photos; another language → language plus all texts translated (headline, subheadline, keyPoints, callToAction, descriptions, hashtags).',
+        'Makes a new version of an existing reel with the requested changes. Send only changed brief fields: shorter/longer → targetSeconds; "more dynamic" → style "dynamic"; new music → music ("calm", "upbeat", "elegant", "none" or an audio asset id); add logo → logo asset id; more product photos → photos; another language → language plus all texts translated (headline, subheadline, keyPoints, callToAction, descriptions, hashtags). Video requests change clips (send the full clips list): "use more of the second video" → that clip fragments: 2–3; "remove the first five seconds" → start: 5; "keep the original sound" / "remove the sound from the recordings" → keepAudio true/false; "don\'t crop the sides" → framing "blur" (or "fit"); "show more of the product" → more photos/fragments with the product.',
       inputSchema: z.object({ reelId: z.string(), changes: briefPatchSchema }),
       _meta: ui,
     },
@@ -290,8 +303,8 @@ export function createServer(): McpServer {
     return { content: [textContent(ok ? t('copied', v.language) : 'failed')], structuredContent: { ok } };
   });
 
-  registerAppTool(server, 'ui_add_media', { title: 'Add more media', description: 'Choose more files from the view.', inputSchema: z.object({ language: z.enum(['pl', 'en', 'de']).default('pl') }), _meta: appOnly }, async ({ language }) => {
-    const chosen = await chooseFiles({ title: t('ui_add_photos', language), kind: 'media' });
+  registerAppTool(server, 'ui_add_media', { title: 'Add more media', description: 'Choose more files or a folder from the view.', inputSchema: z.object({ language: z.enum(['pl', 'en', 'de']).default('pl'), folder: z.boolean().default(false) }), _meta: appOnly }, async ({ language, folder }) => {
+    const chosen = folder ? await chooseFolderMedia(t('ui_add_folder', language)) : await chooseFiles({ title: t('ui_add_photos', language), kind: 'media' });
     const { assets, problems } = await importFiles(chosen, 'user');
     return { content: [textContent(assets.map(describeAsset).join('\n') || 'none')], structuredContent: { kind: 'media', assets: assets.map(assetView), problems: problems.map((p) => problemText(p, language)), ui: uiMessages(language) } };
   });
@@ -340,6 +353,9 @@ export function createServer(): McpServer {
     },
   );
 
+  void newerVersion(VERSION).then((v) => {
+    if (v) updateNote = `A newer version of Claude Reels (${v}) is available. Mention once, briefly, that the user can download and run the new installer from ${RELEASES_URL} (their videos and settings are kept).`;
+  });
   log('info', `server created (data in ${subdir()})`);
   return server;
 }

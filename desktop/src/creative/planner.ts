@@ -3,7 +3,7 @@ import type { BrandProfile, SceneInput, Transition, VideoConfigInput } from '../
 import { videoConfigSchema, type VideoConfig } from '../schemas/index.ts';
 import { fitDurations, planTimeline } from '../render/timing.ts';
 import type { Asset } from '../assets/types.ts';
-import type { Brief } from './brief.ts';
+import type { Brief, ClipSpec } from './brief.ts';
 
 export interface PlanInput {
   brief: Brief;
@@ -17,7 +17,7 @@ export interface PlanInput {
 
 export interface Plan {
   config: VideoConfig;
-  /** Asset ids referenced by the config, mapped to project-relative paths. */
+  /** Files the config references: project-relative path → source file (originals are only read). */
   files: Map<string, string>;
   durationSeconds: number;
   notes: string[];
@@ -88,13 +88,14 @@ export function planReel(input: PlanInput): Plan {
       return null;
     }
     const rel = relPath(a);
-    files.set(id, rel);
+    files.set(rel, a.file);
     return rel;
   };
 
   const style = brief.style;
   const photos = brief.photos.map((id) => take(id, 'image')).filter((p): p is string => p !== null);
-  const clips = brief.clips.map((id) => ({ id, path: take(id, 'video') })).filter((c): c is { id: string; path: string } => c.path !== null);
+  const clipSpecs: ClipSpec[] = brief.clips.map((c) => (typeof c === 'string' ? { id: c } : c));
+  const clips = clipSpecs.map((spec) => ({ spec, path: take(spec.id, 'video') })).filter((c): c is { spec: ClipSpec; path: string } => c.path !== null);
   const recording = take(brief.websiteRecording, 'video');
   const logo = take(brief.logo, 'image');
   const hasLogo = Boolean(logo || input.brand?.logos.light || input.brand?.logos.primary);
@@ -121,7 +122,11 @@ export function planReel(input: PlanInput): Plan {
         emphasis: emphasisWord(brief.headline),
         animation: pick(ANIMATIONS[style]),
         layout: hero ? pick(['center', 'top', 'bottom'] as const) : 'center',
-        ...(hero ? { media: { source: hero, fit: 'cover', startFrom: 0, playbackRate: 1, muted: true } } : {}),
+        ...(hero
+          ? { media: { source: hero, fit: 'cover', startFrom: 0, playbackRate: 1, muted: true } }
+          : clips[0]
+            ? { media: { source: clips[0].path, fit: 'cover', startFrom: assets.get(clips[0].spec.id)?.video?.analysis.bestFrameTime ?? 0, playbackRate: 1, muted: true } }
+            : {}),
       },
     },
     style === 'dynamic' ? 2.4 : 3,
@@ -141,22 +146,10 @@ export function planReel(input: PlanInput): Plan {
     );
   }
 
-  // 3. Video clips the user supplied.
-  clips.forEach((c, i) => {
-    const a = assets.get(c.id)!;
-    const portrait = (a.height ?? 0) > (a.width ?? 0);
-    const seconds = Math.min(Math.max(2.5, a.durationSeconds ?? 4), 7);
-    push(
-      {
-        id: `clip-${i + 1}`,
-        type: 'product-demo',
-        duration: seconds,
-        props: { source: c.path, mockup: portrait ? 'phone' : 'none', tilt: style !== 'calm', ...(keyPoints.length > 0 ? { caption: keyPoints.shift()! } : {}), zoom: [] },
-      },
-      seconds,
-    );
-  });
-
+  // 3. The user's video clips: best fragments, framed for vertical, original sound where useful.
+  const clipScenes = clips.map((c, i) => buildClipScenes(c.spec, c.path, assets.get(c.spec.id)!, i, { style, narration: Boolean(input.narration), onlyClips: photos.length === 0, clipCount: clips.length, takeCaption: () => (keyPoints.length > 1 || (photos.length === 0 && keyPoints.length > 0) ? keyPoints.shift() : undefined) }));
+  // Interleave: first clip right after the intro, the rest after the photo gallery.
+  for (const s of clipScenes[0] ?? []) push(s, s.duration);
   // 4. Website demonstration.
   if (recording) {
     const a = assets.get(brief.websiteRecording!)!;
@@ -182,6 +175,8 @@ export function planReel(input: PlanInput): Plan {
     push({ id: 'gallery', type: 'gallery', duration: 4, props: { images, layout } }, PER_PHOTO[style] * images.length + 0.4);
   }
 
+  for (const group of clipScenes.slice(1)) for (const s of group) push(s, s.duration);
+
   // 6. Selling points.
   if (keyPoints.length > 0) {
     const layout = keyPoints.length === 4 ? 'grid' : keyPoints.length <= 3 ? 'cards' : 'list';
@@ -200,7 +195,14 @@ export function planReel(input: PlanInput): Plan {
   );
 
   // Text scenes get the user's photos as a soft, dimmed backdrop so the video feels coherent.
-  const backdrops = photos.length > 0 ? [...photos].reverse() : [];
+  const clipStills = clips.flatMap((c) => {
+    const k = assets.get(c.spec.id)?.video?.keyframes[0];
+    if (!k) return [];
+    const rel = `assets/${c.spec.id}-still.jpg`;
+    files.set(rel, k.file);
+    return [rel];
+  });
+  const backdrops = photos.length > 0 ? [...photos].reverse() : clipStills;
   let bi = 0;
   for (const s of scenes) {
     if ((s.type === 'features' || s.type === 'cta') && backdrops.length > 0) {
@@ -218,7 +220,7 @@ export function planReel(input: PlanInput): Plan {
   // Logo bug on media scenes when a logo exists.
   if (logo) {
     for (const s of scenes) {
-      if (s.type === 'product-intro' || s.type === 'gallery' || s.type === 'product-demo') s.overlays = [{ type: 'image', source: logo, position: 'top-left', width: 0.2, from: 0 }];
+      if (s.type === 'product-intro' || s.type === 'gallery' || s.type === 'product-demo' || s.type === 'video-clip') s.overlays = [{ type: 'image', source: logo, position: 'top-left', width: 0.2, from: 0 }];
     }
   }
 
@@ -258,5 +260,99 @@ export function planReel(input: PlanInput): Plan {
     const fitted = fitDurations(config, target, style === 'dynamic' ? 1 : 1.4);
     config = videoConfigSchema.parse({ ...doc, scenes: scenes.map((s, i) => ({ ...s, duration: fitted[i]! })) });
   }
+  // Clips longer than their footage even at half speed are shortened; the closing scene gets the time.
+  let spare = 0;
+  const adjusted = config.scenes.map((sc) => {
+    if (sc.type !== 'video-clip') return sc;
+    const total = [...assets.values()].find((a) => a.file === files.get(sc.props.source))?.durationSeconds ?? null;
+    if (total && sc.duration * 0.5 > total) {
+      const shorter = Math.floor((total / 0.5) * 30) / 30;
+      spare += sc.duration - shorter;
+      return fitClipToFootage({ ...sc, duration: shorter }, assets, files);
+    }
+    return fitClipToFootage(sc, assets, files);
+  });
+  if (spare > 0) adjusted[adjusted.length - 1] = { ...adjusted[adjusted.length - 1]!, duration: Math.round((adjusted[adjusted.length - 1]!.duration + spare) * 1000) / 1000 };
+  config = videoConfigSchema.parse({ ...config, scenes: adjusted });
   return { config, files, durationSeconds: planTimeline(config).durationSeconds, notes };
+}
+
+const FRAGMENT_SECONDS: Record<Style, number> = { calm: 4.2, balanced: 3.4, dynamic: 2.6 };
+
+/** Chooses framing for footage of a given aspect ratio (never stretches, rarely crops products). */
+export function autoFraming(aspect: number, style: Style): 'cover' | 'blur' | 'brand' | 'pan' {
+  if (aspect <= 0.7) return 'cover'; // vertical footage fills the reel
+  // 16:9: show the whole frame. Cropping/panning is only used on request, because automatic
+  // subject detection is not reliable enough to guarantee the product stays in view.
+  if (aspect >= 1.5) return style === 'calm' ? 'brand' : 'blur';
+  return 'blur'; // square / 4:3: show the whole frame
+}
+
+function buildClipScenes(
+  spec: ClipSpec,
+  path: string,
+  a: Asset,
+  index: number,
+  ctx: { style: Style; narration: boolean; onlyClips: boolean; clipCount: number; takeCaption: () => string | undefined },
+): SceneInput[] {
+  const total = a.durationSeconds ?? 4;
+  const analysis = a.video?.analysis;
+  const aspect = a.width && a.height ? a.width / a.height : 9 / 16;
+  const keepAudio = spec.keepAudio ?? Boolean(analysis?.hasAudio && analysis.soundRatio > 0.6 && !ctx.narration);
+  const rate = spec.speed ?? 1;
+  const len = Math.min(total, FRAGMENT_SECONDS[ctx.style] + (keepAudio ? 1.6 : 0));
+  let ranges: Array<{ start: number; end: number }>;
+  if (spec.start !== undefined || spec.end !== undefined) {
+    const start = Math.min(Math.max(0, spec.start ?? 0), Math.max(0, total - 0.5));
+    const end = Math.min(total, spec.end ?? start + len);
+    ranges = [{ start, end: Math.max(end, start + 0.5) }];
+  } else {
+    const wanted = spec.fragments ?? (ctx.onlyClips && ctx.clipCount <= 2 && total >= 12 ? 2 : 1);
+    const segs = analysis?.segments.length ? analysis.segments : [{ start: 0, end: total, score: 0 }];
+    ranges = segs.slice(0, wanted).map((g) => ({ start: g.start, end: Math.min(total, g.start + len) }));
+    // Not enough distinct good fragments: spread the remaining ones evenly through the clip.
+    for (let k = ranges.length; k < wanted; k++) {
+      const start = Math.max(0, ((k + 0.5) / wanted) * total - len / 2);
+      ranges.push({ start, end: Math.min(total, start + len) });
+    }
+    ranges.sort((x, y) => x.start - y.start);
+  }
+  const framing = spec.framing && spec.framing !== 'auto' ? spec.framing : autoFraming(aspect, ctx.style);
+  return ranges.map((r, k) => {
+    const caption = k === 0 ? (spec.caption ?? ctx.takeCaption()) : undefined;
+    return {
+      id: `clip-${index + 1}${ranges.length > 1 ? `-${k + 1}` : ''}`,
+      type: 'video-clip',
+      duration: Math.max(1, Math.round(((r.end - r.start) / rate) * 100) / 100),
+      props: {
+        source: path,
+        startFrom: Math.round(r.start * 100) / 100,
+        playbackRate: rate,
+        framing,
+        focusX: analysis?.focusX ?? 0.5,
+        focusY: analysis?.focusY ?? 0.5,
+        ...(caption ? { caption, captionPosition: 'top' as const } : {}),
+        muted: !keepAudio,
+        volume: 1,
+      },
+    } satisfies SceneInput;
+  });
+}
+
+/** Keeps a clip scene inside the available footage after the length was adjusted. */
+function fitClipToFootage(sc: VideoConfig['scenes'][number], assets: Map<string, Asset>, files: Map<string, string>): VideoConfig['scenes'][number] {
+  if (sc.type !== 'video-clip') return sc;
+  const p = sc.props;
+  const source = files.get(p.source);
+  const asset = [...assets.values()].find((a) => a.file === source);
+  const total = asset?.durationSeconds ?? null;
+  if (!total) return sc;
+  let rate = p.playbackRate;
+  let need = sc.duration * rate;
+  if (need > total) {
+    rate = Math.max(0.5, Math.floor((total / sc.duration) * 100) / 100);
+    need = sc.duration * rate;
+  }
+  const startFrom = Math.max(0, Math.min(p.startFrom, total - need));
+  return { ...sc, props: { ...p, startFrom: Math.round(startFrom * 100) / 100, playbackRate: rate } };
 }

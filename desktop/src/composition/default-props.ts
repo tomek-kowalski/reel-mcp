@@ -43,7 +43,7 @@ export const DEFAULT_PROPS: ReelRenderProps = {
   energy: 'balanced',
   safeZone: { top: 0.14, bottom: 0.35, left: 0.06, right: 0.06 },
   captions: { enabled: false, burnIn: false, style: { fontSize: 54, color: '#FFFFFF', background: 'rgba(0,0,0,0.62)', position: 0.6, maxWidth: 0.82, uppercase: false, fontWeight: 700 }, cues: [] },
-  audio: { music: null, voiceover: [] },
+  audio: { music: null, voiceover: [], duck: [] },
   assets: {},
   media: {},
   timelines: {},

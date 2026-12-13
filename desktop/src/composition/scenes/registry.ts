@@ -3,6 +3,7 @@ import type { SceneType } from '../../schemas/scenes.ts';
 import { ComparisonScene, FeaturesScene, ProblemSolutionScene, StatisticsScene, TestimonialScene } from './info-scenes.tsx';
 import { BeforeAfterScene, GalleryScene, ProductDemoScene, ProductIntroScene, SplitScreenScene, WebsiteDemoScene } from './media-scenes.tsx';
 import type { SceneProps } from './shared.tsx';
+import { VideoClipScene } from './VideoClipScene.tsx';
 import { CtaScene, HookScene, LogoRevealScene, OutroScene, TitleScene } from './text-scenes.tsx';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -23,7 +24,8 @@ export const SCENE_COMPONENTS: Record<SceneType, React.FC<SceneProps<any>>> = {
   'logo-reveal': LogoRevealScene,
   cta: CtaScene,
   outro: OutroScene,
+  'video-clip': VideoClipScene,
 };
 
 /** Scenes that fill the frame with media and draw their own background. */
-export const FULL_BLEED: ReadonlySet<SceneType> = new Set(['before-after', 'split-screen']);
+export const FULL_BLEED: ReadonlySet<SceneType> = new Set(['before-after', 'split-screen', 'video-clip']);

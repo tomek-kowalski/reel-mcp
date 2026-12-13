@@ -120,7 +120,7 @@ describe('automatic planning', () => {
     const assets = [asset('a1'), asset('v1', 'video', 1080, 1920), asset('rec', 'video', 860, 1720), asset('logo', 'image', 600, 200, { hasAlpha: true })];
     const p = plan({ photos: ['a1'], clips: ['v1'], websiteRecording: 'rec', logo: 'logo', website: 'https://example.com/' }, assets);
     const types = p.config.scenes.map((s) => s.type);
-    expect(types).toEqual(expect.arrayContaining(['product-demo', 'website-demo']));
+    expect(types).toEqual(expect.arrayContaining(['video-clip', 'website-demo']));
     expect(p.config.scenes.some((s) => s.overlays.some((o) => o.type === 'image'))).toBe(true);
     const cta = p.config.scenes.at(-1)!;
     expect(cta.props).toMatchObject({ url: 'example.com', showLogo: true });

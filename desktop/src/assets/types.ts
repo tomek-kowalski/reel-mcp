@@ -1,3 +1,22 @@
+import type { VideoAnalysis } from './video-analysis.ts';
+
+export interface VideoMeta {
+  container: string;
+  codec: string;
+  audioCodec: string | null;
+  fps: number;
+  variableFrameRate: boolean;
+  rotation: number;
+  hdr: boolean;
+  colorTransfer: string | null;
+  /** Normalized copy made (otherwise the original file is used directly, never modified). */
+  normalized: boolean;
+  /** Analysis without per-frame samples. */
+  analysis: Omit<VideoAnalysis, 'samples'>;
+  /** Representative frames for Claude to look at (absolute JPEG paths with times). */
+  keyframes: Array<{ t: number; file: string }>;
+}
+
 export type AssetKind = 'image' | 'video' | 'audio';
 
 /** A media file prepared for rendering (converted, resized, probed). */
@@ -21,5 +40,6 @@ export interface Asset {
   origin: string;
   /** Licence or origin note (required for music). */
   license?: string;
+  video?: VideoMeta;
   createdAt: string;
 }

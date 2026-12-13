@@ -60,9 +60,14 @@ jobs:
         run: npm run build
       - name: Pack .mcpb
         run: npm run pack
+      - name: Install Inno Setup if missing
+        shell: pwsh
+        run: if (-not (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe')) { choco install innosetup --no-progress -y }
+      - name: Build Windows installer (Claude-Reels-Setup-x64.exe)
+        run: npm run installer
       - name: Integration tests (real conversions and renders)
         run: npm run test:integration
-      - name: Installation on a clean profile + graphical workflow (end to end)
+      - name: Installer, installation on a clean profile and graphical workflow (end to end)
         run: npm run test:e2e
       - name: Upload extension and GUI screenshots
         if: always()
@@ -71,6 +76,23 @@ jobs:
           name: claude-reels-windows
           path: |
             desktop/releases/*.mcpb
+            desktop/releases/*.exe
             desktop/test-results/*.png
           if-no-files-found: ignore
           retention-days: 14
+
+  real-claude-desktop:
+    name: Real Claude Desktop (MSIX) on a clean Windows runner
+    needs: windows-extension
+    runs-on: windows-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: claude-reels-windows
+          path: desktop/releases
+      - name: Install Claude Desktop, then Claude Reels; verify; uninstall
+        shell: pwsh
+        run: ./desktop/build/ci-real-claude.ps1 -Setup desktop/releases/Claude-Reels-Setup-x64.exe
