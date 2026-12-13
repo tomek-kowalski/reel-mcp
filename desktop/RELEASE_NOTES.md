@@ -9,20 +9,16 @@
 Instalator nie jest jeszcze podpisany certyfikatem wydawcy – Windows może pokazać ostrzeżenie SmartScreen
 („System Windows ochronił ten komputer”). Kliknij „Więcej informacji” → „Uruchom mimo to”.
 
-## Install (Windows 10 / 11)
+## Co nowego
 
-1. Download **Claude-Reels-Setup-x64.exe** below (Assets).
-2. Run it and click **Install**.
-3. Complete the confirmation in Claude Desktop if one appears.
-4. Open Claude and describe the reel you want.
-5. Pick your own photos and videos if you want to use them.
+- Instalator Windows (`Claude-Reels-Setup-x64.exe`): wykrywa Claude Desktop (wersję ze Sklepu Microsoft i klasyczną),
+  a jeśli go brakuje – proponuje instalację. Dodaje generator rolek, zachowując wszystkie inne ustawienia i dodatki,
+  sprawdza działanie i uruchamia Claude ponownie. Zawiera wszystko, co potrzebne (Node.js, przeglądarkę do renderowania,
+  FFmpeg). Standardowe odinstalowanie zachowuje Twoje filmy i identyfikację firmy.
+- Własne filmy: MP4, MOV (także z iPhone’a/HEVC), WebM, M4V, AVI, MKV – poziome, pionowe i kwadratowe.
+  Program wybiera najlepsze fragmenty, kadruje je do pionu bez rozciągania, łączy ze zdjęciami i zostawia oryginalny
+  dźwięk tam, gdzie ma sens (muzyka jest wtedy ściszana). Można wskazać cały folder z materiałami.
+- Bez pytań Zapory systemu Windows: pomocnicze serwery działają tylko na tym komputerze.
 
-The installer is not code-signed yet, so Windows SmartScreen may warn: choose "More info" → "Run anyway".
-
-## What's new
-
-- Windows installer (`Claude-Reels-Setup-x64.exe`): detects Claude Desktop (Microsoft Store/MSIX and classic installer), offers to install it if missing, adds the reel generator while keeping all other settings and extensions, verifies it and restarts Claude. Bundles Node.js, the rendering browser and FFmpeg — nothing else to install. Standard uninstaller; videos and brand profiles are kept.
-- Your own videos as first-class material: MP4, MOV (incl. iPhone HEVC with rotation), WebM, M4V, AVI, MKV; horizontal, vertical, square; variable frame rate and HDR handled. Automatic editing picks the best fragments, frames them for vertical without stretching (crop, blurred background, brand background, pan), mixes them with photos, keeps original sound where useful with music ducking. Folder selection.
-- No Windows Firewall prompt: local helper servers stay on this computer.
-
-Advanced users: `claude-reels-…-win32-x64.mcpb` is a Desktop Extension package for manual installation in Claude Desktop (Settings → Extensions → Advanced). Do not install both. `SHA256SUMS.txt` contains checksums of all files.
+Dla zaawansowanych: `claude-reels-…-win32-x64.mcpb` to pakiet rozszerzenia do ręcznej instalacji w Claude Desktop
+(Ustawienia → Rozszerzenia → Zaawansowane). Nie instaluj obu wersji. `SHA256SUMS.txt` zawiera sumy kontrolne plików.

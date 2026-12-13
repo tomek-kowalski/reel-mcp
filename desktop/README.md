@@ -6,8 +6,6 @@ w rozmowie razem z przyciskiem **„Zapisz film”** i opisami na Facebooka i In
 
 Nie potrzebujesz terminala, programowania ani dodatkowych programów.
 
-*English version below.*
-
 ---
 
 ## Instalacja (jednorazowo, ok. 2 minuty)
@@ -52,8 +50,8 @@ Filmy zapisują się też automatycznie w folderze **Wideo → Claude Reels**.
 
 W oknie wyboru możesz zaznaczyć jednocześnie zdjęcia i filmy albo wskazać cały folder.
 Obsługiwane są filmy MP4, MOV (także z iPhone’a/HEVC), WebM, M4V, AVI i MKV, poziome, pionowe i kwadratowe.
-Program sam wybiera najlepsze fragmenty, kadruje je do pionu bez rozciągania (poziome nagrania pokazuje w całości na rozmytym tle
-albo płynnie przesuwa kadr), łączy je ze zdjęciami, dodaje napisy, logo i muzykę, a oryginalny dźwięk zostawia tam, gdzie ma sens.
+Program sam wybiera najlepsze fragmenty, kadruje je do pionu bez rozciągania (poziome nagrania pokazuje w całości
+na rozmytym tle, żeby nie uciąć produktu), łączy je ze zdjęciami, dodaje napisy, logo i muzykę, a oryginalny dźwięk zostawia tam, gdzie ma sens.
 Twoje pliki nigdy nie są zmieniane ani wysyłane do internetu.
 
 Przykładowe zmiany: „Wykorzystaj więcej drugiego filmu.”, „Usuń pierwsze pięć sekund.”, „Zostaw oryginalny dźwięk.”,
@@ -101,8 +99,7 @@ Te potwierdzenia pochodzą od Windows albo od Claude, nie od rozszerzenia, i poj
 | Pierwsze użycie funkcji rozszerzenia | Claude może zapytać o zgodę na użycie narzędzia (np. „Tworzenie rolki”) | „Zezwól zawsze” (Always allow), żeby nie pytał ponownie |
 | Wybór zdjęć | Zwykłe okno „Otwórz” Windows | Zaznacz pliki, kliknij „Otwórz” |
 | Zapis filmu | Zwykłe okno „Zapisz jako” Windows | Wybierz miejsce, kliknij „Zapisz” |
-| Pierwsza rolka | Pobieranie składników (ok. 100 MB) | Nic, poczekaj 1–2 minuty |
-| Firmy z ograniczeniami | Administrator może zablokować instalowanie własnych rozszerzeń w Claude (lista dozwolonych rozszerzeń) | Poproś administratora o dodanie rozszerzenia |
+| Firmy z ograniczeniami | Administrator może wyłączyć w Claude Desktop lokalne narzędzia – instalator wtedy o tym poinformuje | Poproś administratora o zgodę |
 
 Typowy przebieg to **opis + wybór zdjęć + „Zapisz film”**. Po wybraniu materiałów to jedno kliknięcie.
 
@@ -122,74 +119,47 @@ Zgłoszenia: https://github.com/tomek-kowalski/reel-mcp/issues
 
 ---
 
-# Claude Reels: Facebook & Instagram Reels in one click (English)
+## Dla programistów
 
-**Claude Reels** is an extension for the **Claude Desktop** app. Describe the reel you want in plain words and pick
-your photos or give a website address. A finished MP4 (vertical 1080×1920) appears in the chat with a
-**"Save video"** button and Facebook and Instagram descriptions ready to copy. No terminal, coding or extra software.
+Dla zaawansowanych: w wydaniu jest też plik `claude-reels-…-win32-x64.mcpb` (pakiet rozszerzenia Claude Desktop),
+który można zainstalować ręcznie w Claude Desktop (Ustawienia → Rozszerzenia → Zaawansowane → Zainstaluj rozszerzenie…).
+Nie instaluj obu wersji jednocześnie.
 
-## Install (once, about 2 minutes)
-
-1. Download **Claude-Reels-Setup-x64.exe**: https://github.com/tomek-kowalski/reel-mcp/releases/latest/download/Claude-Reels-Setup-x64.exe
-2. Run it and click **Install**.
-3. Complete the confirmation in Claude Desktop if one appears.
-4. Open Claude and describe the reel you want.
-5. Pick your own photos and videos if you want to use them.
-
-The installer checks for Claude Desktop (and offers to install it), adds the reel generator while keeping your
-settings and other extensions, and restarts Claude. The installer is not code-signed yet, so Windows SmartScreen
-may warn: choose **More info → Run anyway**.
-
-*Advanced users:* the release also contains `claude-reels-…-win32-x64.mcpb`, a Desktop Extension package you can
-install manually in Claude Desktop (Settings → Extensions → Advanced → Install Extension…). Do not install both.
-
-## Make a reel
-
-> Make a Facebook and Instagram reel promoting our new furniture. Use the attached photos.
-
-Pick the photos in the normal "Open" window. Progress shows in the chat, and the finished video plays there.
-Click **Save video**, and copy the descriptions with **Copy**. Videos are also kept in **Videos → Claude Reels**.
-
-Changes in plain words: "make it shorter", "add our logo", "change the music", "show more product photos",
-"make it more dynamic", "make a German version". Branding: "remember this logo and these colours as our company".
-
-Your own videos (MP4, MOV/HEVC from phones, WebM, M4V, AVI, MKV; horizontal, vertical or square) are trimmed to their best moments, framed for vertical without stretching and mixed with photos, captions, logo and music. Original files are never changed or uploaded. Videos are assembled from your own materials (no AI-generated footage). Nothing is published automatically.
-See the Polish table above for the system and permission prompts you may see.
-
----
-
-## For developers
-
-| Path | Purpose |
+| Ścieżka | Zawartość |
 |---|---|
-| `src/mcp/` | MCP server (stdio) started by Claude Desktop; tools and the MCP App resource |
-| `src/ui/` | Chat view (MCP App): progress, preview, save, copy, change request |
-| `src/creative/` | Brief schema (what Claude fills in), automatic planner, generated music |
-| `src/assets/` | Format detection, conversion and resizing, website analysis and recording |
-| `src/composition/` | Remotion compositions (scenes, primitives); prebuilt into `dist/remotion-bundle` |
-| `src/render/` | Render pipeline with automatic recovery, outputs, descriptions |
-| `src/validation/` | FFprobe and frame checks, layout checks (shared with the Claude Code plugin) |
-| `src/brand/` | Brand profiles created from plain-language requests |
-| `src/deps/` | Writable paths, browser download, native OS dialogs, logging |
-| `src/jobs/` | Background queue, versions, progress, friendly errors |
-| `src/tts/` | Optional providers (Windows speech; interfaces for others) |
-| `src/publish/` | Hand-off for a separate publishing integration (Meta MCP); never publishes |
+| `src/mcp/` | Serwer MCP (stdio) uruchamiany przez Claude Desktop; narzędzia i zasób MCP App |
+| `src/ui/` | Widok w rozmowie (MCP App): postęp, podgląd, zapis, kopiowanie, prośba o zmianę |
+| `src/creative/` | Schemat briefu (wypełnia go Claude), automatyczny planer i montaż, generowana muzyka |
+| `src/assets/` | Rozpoznawanie formatów, konwersja i skalowanie, analiza filmów i stron internetowych |
+| `src/composition/` | Kompozycje Remotion (sceny, animacje); budowane wcześniej do `dist/remotion-bundle` |
+| `src/render/` | Renderowanie z automatycznym naprawianiem błędów, pliki wynikowe, opisy |
+| `src/validation/` | Kontrola FFprobe, klatek i układu tekstu (wspólna z wtyczką Claude Code) |
+| `src/brand/` | Identyfikacja firmy tworzona z poleceń w zwykłym języku |
+| `src/deps/` | Ścieżki zapisu, przeglądarka do renderowania, okna systemowe, dziennik, sprawdzanie aktualizacji |
+| `src/installer/` | Pomocnik instalatora: wykrywanie Claude Desktop, wpis w konfiguracji, weryfikacja, restart |
+| `src/jobs/` | Kolejka w tle, wersje, postęp, zrozumiałe komunikaty błędów |
+| `src/tts/` | Opcjonalne usługi (głosy Windows; interfejsy dla innych) |
+| `src/publish/` | Przekazanie do osobnego narzędzia publikacji (Meta MCP); niczego nie publikuje |
 
 ```bash
 cd desktop
 npm ci
-npm run build                 # dist/: server, view, compositions, music, icon
-npm run pack                  # releases/claude-reels-<version>-win32-x64.mcpb (--target all for every platform)
-npm run installer             # releases/Claude-Reels-Setup-x64.exe (Inno Setup 6; bundles Node.js, browser, FFmpeg)
-npm run check                 # typecheck, lint, unit tests
-npm run test:integration      # real conversions and renders through the server
-npm run test:e2e              # packed extension on a clean profile + full graphical workflow
+npm run build                 # dist/: serwer, widok, kompozycje, muzyka, ikona
+npm run pack                  # releases/claude-reels-<wersja>-win32-x64.mcpb (--target all: wszystkie systemy)
+npm run installer             # releases/Claude-Reels-Setup-x64.exe (Inno Setup 6; zawiera Node.js, przeglądarkę, FFmpeg)
+npm run check                 # sprawdzanie typów, lint, testy jednostkowe
+npm run test:integration      # prawdziwe konwersje i renderowanie przez serwer
+npm run test:e2e              # instalator i pakiet na czystym profilu + pełny przebieg w interfejsie
 ```
 
-Installer: Inno Setup (`installer/claude-reels.iss`), per-user, no admin rights. It bundles Node.js (official build, SHA-256 verified), Chrome Headless Shell (pinned by Remotion) and FFmpeg, and adds one `claude-reels` entry to `mcpServers` in `claude_desktop_config.json` (the documented way to add local MCP servers; all other settings preserved, backup kept) via `src/installer/configure.ts`, then restarts Claude Desktop. Claude Desktop offers no documented automatic way to install a `.mcpb` package, so the `.mcpb` remains an optional manual artifact.
+**Instalator:** Inno Setup (`installer/claude-reels.iss`), dla bieżącego użytkownika, bez uprawnień administratora.
+Zawiera Node.js (oficjalna wersja, sprawdzona sumą SHA-256), Chrome Headless Shell (wersja przypięta przez Remotion)
+i FFmpeg. Dodaje jeden wpis `claude-reels` w `mcpServers` w pliku `claude_desktop_config.json` (udokumentowany
+sposób dodawania lokalnych serwerów MCP; pozostałe ustawienia bez zmian, z kopią zapasową) przez
+`src/installer/configure.ts`, a potem uruchamia ponownie Claude Desktop. Claude Desktop nie ma udokumentowanego
+sposobu automatycznej instalacji pakietu `.mcpb`, dlatego `.mcpb` jest tylko dodatkowym plikiem do instalacji ręcznej.
 
-Architecture decision: Claude Desktop runs local MCP servers packaged as Desktop Extensions (`.mcpb`) with its
-own bundled Node.js, and renders MCP Apps (interactive HTML views) in the chat. That combination is the
-officially supported way for a non-technical user to install with a double-click and get a graphical result.
-Claude Code plugins (the `plugins/reels` folder of this repository) need the terminal-based Claude Code.
-The extension has to stay local because rendering needs the computer's CPU, a headless browser and FFmpeg.
+**Architektura:** Claude Desktop uruchamia lokalne serwery MCP i wyświetla w rozmowie interaktywne widoki MCP Apps.
+To oficjalnie obsługiwany sposób, by osoba bez wiedzy technicznej dostała graficzny wynik. Wtyczki Claude Code
+(folder `plugins/reels` w tym repozytorium) wymagają terminalowego Claude Code. Rozszerzenie działa lokalnie,
+bo renderowanie potrzebuje procesora komputera, przeglądarki bez okna i FFmpeg.
