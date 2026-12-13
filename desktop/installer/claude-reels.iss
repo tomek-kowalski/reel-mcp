@@ -43,6 +43,12 @@ LanguageDetectionMethod=uilanguage
 CloseApplications=no
 RestartApplications=no
 SetupLogging=yes
+#ifdef SignTool
+; Setup, the uninstaller and Setup's temporary copies are signed by the configured provider
+; (build/signing.ts; SHA-256 with RFC 3161 timestamp).
+SignTool=reels
+SignedUninstaller=yes
+#endif
 VersionInfoVersion={#AppVersion}
 VersionInfoDescription=Claude Reels Setup
 

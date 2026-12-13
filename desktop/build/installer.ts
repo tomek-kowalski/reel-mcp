@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodePng } from '../src/validation/png.ts';
+import { peFiles, signingConfig, signUnsignedIn, verifyFiles } from './signing.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const STAGE = join(ROOT, 'stage', 'installer');
@@ -128,6 +129,8 @@ function findIscc(): string {
 
 async function main(): Promise<void> {
   if (!existsSync(join(ROOT, 'dist', 'server', 'index.js')) || !existsSync(join(ROOT, 'dist', 'installer', 'configure.mjs'))) throw new Error('Run "node build/build.ts" first');
+  // Fails immediately (before any download) when a release build is not configured for trusted signing.
+  const signing = signingConfig();
   if (process.argv.includes('--reuse-stage') && existsSync(join(STAGE, 'browser', 'chrome-headless-shell.exe'))) {
     // Only refresh the application files (fast rebuilds while developing).
     rmSync(join(STAGE, 'app', 'dist'), { recursive: true, force: true });
@@ -141,10 +144,42 @@ async function main(): Promise<void> {
     writeNotices();
   }
   writeIcon();
+  const signCache = join(ROOT, '.cache', 'signing');
+  const isccArgs = [`/DAppVersion=${pkg.version}`, `/DStageDir=${STAGE}`, `/O${OUT}`, '/Qp'];
+  const wrapper = join(STAGE, 'sign.cmd');
+  let skipped: Array<{ file: string; reason: string }> = [];
+  if (signing.mode !== 'none') {
+    step(`code signing (${signing.mode}): bundled executables`);
+    skipped = (await signUnsignedIn(STAGE, signing, signCache)).skipped;
+    // Inno Setup signs Setup and the uninstaller through this wrapper (its path has no spaces).
+    writeFileSync(wrapper, `@"${process.execPath}" "${join(ROOT, 'build', 'sign-file.ts')}" %*\r\n`);
+    isccArgs.push('/DSignTool=1', `/Sreels=${wrapper} $f`);
+  } else {
+    rmSync(wrapper, { force: true });
+    console.log('\n⚠ Code signing is not configured (REELS_SIGNING_MODE): building an UNSIGNED installer for testing only.');
+  }
   step('Inno Setup');
   mkdirSync(OUT, { recursive: true });
-  sh(findIscc(), [`/DAppVersion=${pkg.version}`, `/DStageDir=${STAGE}`, `/O${OUT}`, '/Qp', join(ROOT, 'installer', 'claude-reels.iss')], ROOT);
+  rmSync(join(OUT, 'signing-report.json'), { force: true });
+  sh(findIscc(), [...isccArgs, join(ROOT, 'installer', 'claude-reels.iss')], ROOT);
   const exe = join(OUT, 'Claude-Reels-Setup-x64.exe');
+  if (signing.mode !== 'none') {
+    step('verifying signatures');
+    const skippedSet = new Set(skipped.map((x) => x.file));
+    const v = verifyFiles([exe, ...peFiles(STAGE).filter((f) => !skippedSet.has(f))], signing);
+    const report = {
+      mode: signing.mode,
+      requireTrusted: signing.requireTrusted,
+      ok: v.ok,
+      problems: v.problems,
+      notSignable: skipped.map((x) => ({ ...x, file: x.file.replace(STAGE, '<stage>') })),
+      files: v.files.map((f) => ({ ...f, file: f.file.replace(STAGE, '<stage>').replace(OUT, '<releases>') })),
+    };
+    writeFileSync(join(OUT, 'signing-report.json'), JSON.stringify(report, null, 2));
+    if (!v.ok) throw new Error(`Signature verification failed:\n${v.problems.join('\n')}`);
+    console.log(`  ${v.files.length} files verified (${signing.requireTrusted ? 'trusted chain required' : 'test mode'})`);
+  }
+  // Checksums are calculated after signing (signing changes the files).
   const sums = readdirSync(OUT)
     .filter((f) => /\.(exe|mcpb)$/.test(f))
     .map((f) => `${sha256(join(OUT, f))}  ${f}`)

@@ -96,6 +96,16 @@ describe.runIf(windows)('Windows installer (clean profile)', () => {
     }
   });
 
+  // Set by the CI signing self-test (and usable for releases): installed executables, including the
+  // uninstaller Inno Setup generates, carry the expected signature.
+  it.runIf(!!process.env.REELS_EXPECT_SIGNED_THUMBPRINT)('installs signed executables', () => {
+    const files = ['unins000.exe', 'browser\\chrome-headless-shell.exe', 'app\\node_modules\\@remotion\\compositor-win32-x64-msvc\\ffmpeg.exe', 'app\\node_modules\\@remotion\\compositor-win32-x64-msvc\\remotion.exe'];
+    const script = files.map((f) => `(Get-AuthenticodeSignature -LiteralPath '${join(appDir(), f)}').SignerCertificate.Thumbprint`).join(';');
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8' });
+    const thumbs = r.stdout.trim().split(/\r?\n/);
+    expect(thumbs).toEqual(files.map(() => process.env.REELS_EXPECT_SIGNED_THUMBPRINT!.toUpperCase()));
+  });
+
   it('creates a real reel with the installed application only', async () => {
     const entry = (JSON.parse(readFileSync(cfgA(), 'utf8')) as { mcpServers: Record<string, { command: string; args: string[]; env: Record<string, string> }> }).mcpServers['claude-reels']!;
     const env = { ...(cleanEnv({}) as Record<string, string>), ...entry.env, CLAUDE_REELS_DATA: join(work, 'data'), CLAUDE_REELS_OUTPUT: join(work, 'videos'), CLAUDE_REELS_TEST_NO_OPEN: '1' };

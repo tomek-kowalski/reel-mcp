@@ -26,7 +26,9 @@ Nie musisz instalować niczego więcej.
 
 **Ostrzeżenie Windows („System Windows ochronił ten komputer”).** Instalator nie jest jeszcze podpisany
 certyfikatem wydawcy, więc Windows SmartScreen może wyświetlić ostrzeżenie. Kliknij **„Więcej informacji”**,
-a potem **„Uruchom mimo to”**. To jednorazowy krok przy pobieraniu.
+a potem **„Uruchom mimo to”**. To jednorazowy krok przy pobieraniu. Także podpisany instalator nowego
+wydawcy może przez pewien czas wywoływać to ostrzeżenie, dopóki Windows nie zbierze jego reputacji.
+Pobieraj instalator tylko ze strony Releases tego repozytorium i porównaj sumę z `SHA256SUMS.txt`.
 
 ## Jak zrobić rolkę
 
@@ -158,6 +160,10 @@ i FFmpeg. Dodaje jeden wpis `claude-reels` w `mcpServers` w pliku `claude_deskto
 sposób dodawania lokalnych serwerów MCP; pozostałe ustawienia bez zmian, z kopią zapasową) przez
 `src/installer/configure.ts`, a potem uruchamia ponownie Claude Desktop. Claude Desktop nie ma udokumentowanego
 sposobu automatycznej instalacji pakietu `.mcpb`, dlatego `.mcpb` jest tylko dodatkowym plikiem do instalacji ręcznej.
+
+**Podpis cyfrowy:** wydania (`desktop-v*`) są budowane tylko z podpisem Authenticode (SHA-256, znacznik czasu,
+weryfikacja przed publikacją, `SHA256SUMS.txt` liczone po podpisaniu). Konfiguracja konta wydawcy, Microsoft
+Artifact Signing lub certyfikatu komercyjnego: [docs/podpisywanie-kodu.md](docs/podpisywanie-kodu.md).
 
 **Architektura:** Claude Desktop uruchamia lokalne serwery MCP i wyświetla w rozmowie interaktywne widoki MCP Apps.
 To oficjalnie obsługiwany sposób, by osoba bez wiedzy technicznej dostała graficzny wynik. Wtyczki Claude Code

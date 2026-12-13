@@ -82,6 +82,67 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # Exercises the whole signing pipeline (bundled executables, Setup, uninstaller, verification,
+  # checksums) with a throwaway self-signed certificate that exists only on this runner. The result
+  # is never uploaded or published; releases refuse this mode.
+  signing-selftest:
+    name: Signing pipeline self-test (throwaway certificate, not distributed)
+    needs: checks
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Create a throwaway code-signing certificate on the runner
+        shell: pwsh
+        run: |
+          $c = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Claude Reels CI SELF-TEST - not for distribution' -KeyAlgorithm RSA -KeyLength 3072 -HashAlgorithm SHA256 -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(1)
+          "SIGNING_CERT_SHA1=$($c.Thumbprint)" >> $env:GITHUB_ENV
+      - name: Release mode must refuse the self-signed certificate
+        shell: pwsh
+        env:
+          REELS_SIGNING_MODE: test-selfsigned
+          REELS_REQUIRE_TRUSTED: '1'
+        run: |
+          node build/installer.ts
+          if ($LASTEXITCODE -eq 0) { throw 'A release build accepted a self-signed certificate' }
+          Write-Host 'Refused as expected.'
+      - name: Install Inno Setup if missing
+        shell: pwsh
+        run: if (-not (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe')) { choco install innosetup --no-progress -y }
+      - name: Pack and build the signed installer (test mode)
+        env:
+          REELS_SIGNING_MODE: test-selfsigned
+        run: |
+          node build/pack.ts --target win32-x64
+          node build/installer.ts
+      - name: Check signatures, digest, timestamp and checksums
+        shell: pwsh
+        run: |
+          $report = Get-Content releases/signing-report.json | ConvertFrom-Json
+          if (-not $report.ok) { throw ($report.problems -join "`n") }
+          $s = Get-AuthenticodeSignature releases/Claude-Reels-Setup-x64.exe
+          if ($s.SignerCertificate.Thumbprint -ne $env:SIGNING_CERT_SHA1) { throw "Installer not signed by the test certificate ($($s.Status))" }
+          if (-not $s.TimeStamperCertificate) { throw 'No timestamp' }
+          foreach ($line in Get-Content releases/SHA256SUMS.txt) {
+            $hash, $name = $line -split '\s+', 2
+            if ((Get-FileHash -Algorithm SHA256 -LiteralPath "releases/$name").Hash.ToLower() -ne $hash) { throw "Checksum mismatch: $name" }
+          }
+          Write-Host "$($report.files.Count) signatures verified; not signable (reported): $($report.notSignable.Count)"
+      - name: Signed installer still installs and works (end to end)
+        env:
+          REELS_EXPECT_SIGNED_THUMBPRINT: ${{ env.SIGNING_CERT_SHA1 }}
+        run: npx vitest run --project e2e tests/e2e/installer.test.ts
+
   real-claude-desktop:
     name: Real Claude Desktop (MSIX) on a clean Windows runner
     needs: windows-extension

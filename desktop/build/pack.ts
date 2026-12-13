@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { peFiles, signingConfig, signUnsignedIn, verifyFiles } from './signing.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string; dependencies: Record<string, string> };
@@ -23,9 +24,10 @@ function sh(cmd: string, args: string[], cwd: string): void {
   if (r.status !== 0) throw new Error(`${cmd} ${args.join(' ')} failed (${r.status})`);
 }
 
-export function packTarget(name: string): string {
+export async function packTarget(name: string): Promise<string> {
   const t = TARGETS[name];
   if (!t) throw new Error(`Unknown target ${name}`);
+  const signing = signingConfig(); // fails early when a release is not configured for signing
   for (const p of ['dist/server/index.js', 'dist/ui/studio.html', 'dist/remotion-bundle/index.html', 'dist/music/upbeat.m4a', 'icon.png']) {
     if (!existsSync(join(ROOT, p))) throw new Error(`Missing ${p}; run "node build/build.ts" first`);
   }
@@ -45,6 +47,12 @@ export function packTarget(name: string): string {
   const compositor = join(stage, 'node_modules', '@remotion', `compositor-${t.os}-${t.cpu}${t.os === 'win32' ? '-msvc' : t.os === 'linux' ? '-gnu' : ''}`);
   if (!existsSync(compositor)) throw new Error(`Renderer binaries for ${name} were not installed (${compositor})`);
   rmSync(join(stage, 'package-lock.json'), { force: true });
+  if (signing.mode !== 'none' && t.os === 'win32') {
+    console.log(`signing Windows executables in the package (${signing.mode})`);
+    const { skipped } = await signUnsignedIn(stage, signing, join(ROOT, '.cache', 'signing'));
+    const v = verifyFiles(peFiles(stage).filter((f) => !skipped.some((x) => x.file === f)), signing);
+    if (!v.ok) throw new Error(`Signature verification failed:\n${v.problems.join('\n')}`);
+  }
   const mcpb = join(ROOT, 'node_modules', '@anthropic-ai', 'mcpb', 'dist', 'cli', 'cli.js');
   sh(process.execPath, [mcpb, 'validate', join(stage, 'manifest.json')], ROOT);
   const outDir = join(ROOT, 'releases');
@@ -59,5 +67,5 @@ export function packTarget(name: string): string {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const i = process.argv.indexOf('--target');
   const target = i > -1 ? process.argv[i + 1]! : 'win32-x64';
-  for (const name of target === 'all' ? Object.keys(TARGETS) : [target]) packTarget(name);
+  for (const name of target === 'all' ? Object.keys(TARGETS) : [target]) await packTarget(name);
 }

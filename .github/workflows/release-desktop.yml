@@ -1,22 +1,57 @@
 name: Release desktop extension
 
-# Push a tag like "desktop-v0.2.0" (matching desktop/package.json) to publish the .mcpb files
-# on the GitHub Releases page, which is the download link for users.
+# Push a tag like "desktop-v0.3.0" (matching desktop/package.json) to publish the installer and the
+# .mcpb files on the GitHub Releases page, which is the download link for users.
+#
+# Releases are always Authenticode-signed. The run stops before anything is published when signing
+# is not configured, a signature is missing, untrusted, not SHA-256 or not timestamped.
+# Configuration (repository variables, no secrets; Azure login uses OIDC):
+#   REELS_SIGNING_MODE            artifact-signing | azure-key-vault
+#   REELS_SIGNING_SUBJECT         expected certificate subject (optional but recommended)
+#   AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID
+#   artifact-signing:  ARTIFACT_SIGNING_ENDPOINT, ARTIFACT_SIGNING_ACCOUNT, ARTIFACT_SIGNING_PROFILE
+#   azure-key-vault:   AZURE_KEY_VAULT_URL, AZURE_KEY_VAULT_CERTIFICATE
+# See desktop/docs/podpisywanie-kodu.md.
+# "Run workflow" (manual) is a dry run: everything is built, signed and verified, nothing is published.
 on:
   push:
     tags: ['desktop-v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
+  id-token: write # OIDC token for Azure (no stored passwords or certificates)
 
 jobs:
   release:
     runs-on: windows-latest
-    timeout-minutes: 60
+    # The Azure federated credential trusts only this environment of this repository.
+    environment: release
+    timeout-minutes: 75
     defaults:
       run:
         working-directory: desktop
+    env:
+      REELS_REQUIRE_TRUSTED: '1'
+      REELS_SIGNING_MODE: ${{ vars.REELS_SIGNING_MODE }}
+      REELS_SIGNING_SUBJECT: ${{ vars.REELS_SIGNING_SUBJECT }}
+      ARTIFACT_SIGNING_ENDPOINT: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+      ARTIFACT_SIGNING_ACCOUNT: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+      ARTIFACT_SIGNING_PROFILE: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+      AZURE_KEY_VAULT_URL: ${{ vars.AZURE_KEY_VAULT_URL }}
+      AZURE_KEY_VAULT_CERTIFICATE: ${{ vars.AZURE_KEY_VAULT_CERTIFICATE }}
     steps:
+      - name: Signing must be configured before anything is built
+        shell: pwsh
+        run: |
+          $mode = $env:REELS_SIGNING_MODE
+          if ($mode -notin @('artifact-signing', 'azure-key-vault')) {
+            throw "Code signing is not configured (REELS_SIGNING_MODE='$mode'). Releases are never published unsigned. See desktop/docs/podpisywanie-kodu.md"
+          }
+          if (-not '${{ vars.AZURE_CLIENT_ID }}' -or -not '${{ vars.AZURE_TENANT_ID }}' -or -not '${{ vars.AZURE_SUBSCRIPTION_ID }}') {
+            throw 'Repository variables AZURE_CLIENT_ID / AZURE_TENANT_ID / AZURE_SUBSCRIPTION_ID are missing'
+          }
+          if (-not $env:REELS_SIGNING_SUBJECT) { Write-Warning 'REELS_SIGNING_SUBJECT is not set: the publisher name is not pinned.' }
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -25,13 +60,30 @@ jobs:
           cache-dependency-path: desktop/package-lock.json
       - run: npm ci
       - run: npm run build
-      - name: Pack .mcpb for every platform
-        run: node build/pack.ts --target all
+      - name: Install AzureSignTool (commercial certificate in Azure Key Vault)
+        if: env.REELS_SIGNING_MODE == 'azure-key-vault'
+        run: dotnet tool install --global AzureSignTool --version 7.0.1
       - name: Install Inno Setup if missing
         shell: pwsh
         run: if (-not (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe')) { choco install innosetup --no-progress -y }
-      - name: Build Windows installer
+      # Logged in as late as possible: signing happens within the token lifetime.
+      - name: Azure login (OIDC, no secrets)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Pack .mcpb for every platform (Windows binaries signed)
+        run: node build/pack.ts --target all
+      - name: Build and sign the Windows installer
         run: npm run installer
+      - name: Keep the signing report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: signing-report
+          path: desktop/releases/signing-report.json
+          if-no-files-found: ignore
       - name: End-to-end tests (installer, .mcpb, graphical workflow)
         run: npm run test:e2e
       - name: Check the installer contains this version
@@ -40,7 +92,39 @@ jobs:
           $v = (Get-Item releases/Claude-Reels-Setup-x64.exe).VersionInfo.ProductVersion
           $expected = (Get-Content package.json | ConvertFrom-Json).version
           if (-not $v.StartsWith($expected)) { throw "Installer version $v does not match $expected" }
+      - name: Final gate - trusted SHA-256 signature, timestamp, checksums
+        shell: pwsh
+        run: |
+          $exe = 'releases/Claude-Reels-Setup-x64.exe'
+          $s = Get-AuthenticodeSignature -LiteralPath $exe
+          if ($s.Status -ne 'Valid') { throw "Installer signature: $($s.Status) $($s.StatusMessage)" }
+          if (-not $s.TimeStamperCertificate) { throw 'Installer signature has no timestamp' }
+          if ($env:REELS_SIGNING_SUBJECT -and $s.SignerCertificate.Subject -ne $env:REELS_SIGNING_SUBJECT) { throw "Unexpected publisher: $($s.SignerCertificate.Subject)" }
+          $signtool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\signtool.exe' | Sort-Object FullName | Select-Object -Last 1
+          $out = & $signtool.FullName verify /pa /v $exe | Out-String
+          if ($LASTEXITCODE -ne 0) { throw "signtool verify failed:`n$out" }
+          if ($out -notmatch 'Hash of file \(sha256\)') { throw "Installer is not signed with SHA-256:`n$out" }
+          $report = Get-Content releases/signing-report.json | ConvertFrom-Json
+          if (-not $report.ok -or -not $report.requireTrusted) { throw 'signing-report.json is not a passing trusted report' }
+          Push-Location releases
+          foreach ($line in Get-Content SHA256SUMS.txt) {
+            $hash, $name = $line -split '\s+', 2
+            if ((Get-FileHash -Algorithm SHA256 -LiteralPath $name).Hash.ToLower() -ne $hash) { throw "Checksum mismatch: $name" }
+          }
+          Pop-Location
+          Write-Host "Signed by: $($s.SignerCertificate.Subject)"
+      - name: Keep the signed files of a dry run (not published)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-dry-run
+          path: |
+            desktop/releases/*.exe
+            desktop/releases/*.mcpb
+            desktop/releases/SHA256SUMS.txt
+          retention-days: 7
       - name: Publish release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/desktop-v')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
