@@ -116,6 +116,7 @@ jobs:
           node build/installer.ts
           if ($LASTEXITCODE -eq 0) { throw 'A release build accepted a self-signed certificate' }
           Write-Host 'Refused as expected.'
+          exit 0
       - name: Install Inno Setup if missing
         shell: pwsh
         run: if (-not (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe')) { choco install innosetup --no-progress -y }
