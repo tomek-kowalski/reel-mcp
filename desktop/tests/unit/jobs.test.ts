@@ -63,6 +63,7 @@ function brief(photos: string[], extra: Record<string, unknown> = {}) {
     facebookDescription: 'Szafki.',
     instagramDescription: 'Szafki.',
     language: 'pl' as const,
+    music: 'none', // the built-in music only exists after a build; tested separately below
     ...extra,
   };
 }
@@ -192,6 +193,18 @@ describe('reel jobs', () => {
     expect(v.info.every((i) => i.level === 'INFO')).toBe(true);
     expect(v.warnings).toEqual([]);
     expect(result.structuredContent.statusText).toBe('Gotowe! Twoja rolka jest gotowa.');
+  });
+
+  it('unavailable built-in music is a warning: the reel is made without music', async () => {
+    useRenderer();
+    const { APP_ROOT } = await import('../../src/deps/paths.ts');
+    const { existsSync } = await import('node:fs');
+    const built = existsSync(join(APP_ROOT, 'dist', 'music', 'upbeat.m4a')) || existsSync(join(APP_ROOT, 'music', 'upbeat.m4a'));
+    const { v, result } = await run(brief([photo('a.jpg'), photo('b.jpg')], { music: 'upbeat' }));
+    expect(v.state).toBe('COMPLETED');
+    expect(result.isError).toBeUndefined();
+    expect(v.warnings.map((w) => w.code)).toEqual(built ? [] : ['music-unavailable']);
+    expect(failureShown()).toEqual([]);
   });
 
   it('a requested logo that cannot be used is a warning, not a failure', async () => {
