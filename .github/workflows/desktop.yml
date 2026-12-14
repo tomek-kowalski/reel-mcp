@@ -61,14 +61,9 @@ jobs:
         run: npm run build
       - name: Pack .mcpb
         run: npm run pack
-      - name: Install Inno Setup if missing
-        shell: pwsh
-        run: if (-not (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe')) { choco install innosetup --no-progress -y }
-      - name: Build Windows installer (Claude-Reels-Setup-x64.exe)
-        run: npm run installer
       - name: Integration tests (real conversions and renders)
         run: npm run test:integration
-      - name: Installer, installation on a clean profile and graphical workflow (end to end)
+      - name: Extension on a clean profile and graphical workflow (end to end)
         run: npm run test:e2e
       - name: Upload extension and GUI screenshots
         if: always()
@@ -77,14 +72,13 @@ jobs:
           name: claude-reels-windows
           path: |
             desktop/releases/*.mcpb
-            desktop/releases/*.exe
             desktop/test-results/*.png
           if-no-files-found: ignore
           retention-days: 14
 
-  # Exercises the whole signing pipeline (bundled executables, Setup, uninstaller, verification,
-  # checksums) with a throwaway self-signed certificate that exists only on this runner. The result
-  # is never uploaded or published; releases refuse this mode.
+  # Exercises the signing pipeline for the Windows extension (every program inside the .mcpb is
+  # signed, timestamped and verified) with a throwaway self-signed certificate that exists only on
+  # this runner. The result is never uploaded or published; releases refuse this mode.
   signing-selftest:
     name: Signing pipeline self-test (throwaway certificate, not distributed)
     needs: checks
@@ -113,52 +107,25 @@ jobs:
           REELS_SIGNING_MODE: test-selfsigned
           REELS_REQUIRE_TRUSTED: '1'
         run: |
-          node build/installer.ts
+          node build/pack.ts --target win32-x64
           if ($LASTEXITCODE -eq 0) { throw 'A release build accepted a self-signed certificate' }
           Write-Host 'Refused as expected.'
           exit 0
-      - name: Install Inno Setup if missing
-        shell: pwsh
-        run: if (-not (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe')) { choco install innosetup --no-progress -y }
-      - name: Pack and build the signed installer (test mode)
+      - name: Pack the signed Windows extension (test mode)
         env:
           REELS_SIGNING_MODE: test-selfsigned
-        run: |
-          node build/pack.ts --target win32-x64
-          node build/installer.ts
-      - name: Check signatures, digest, timestamp and checksums
+        run: node build/pack.ts --target win32-x64
+      - name: Programs inside the package carry the signature and a timestamp
         shell: pwsh
         run: |
-          $report = Get-Content releases/signing-report.json | ConvertFrom-Json
-          if (-not $report.ok) { throw ($report.problems -join "`n") }
-          $s = Get-AuthenticodeSignature releases/Claude-Reels-Setup-x64.exe
-          if ($s.SignerCertificate.Thumbprint -ne $env:SIGNING_CERT_SHA1) { throw "Installer not signed by the test certificate ($($s.Status))" }
-          if (-not $s.TimeStamperCertificate) { throw 'No timestamp' }
-          foreach ($line in Get-Content releases/SHA256SUMS.txt) {
-            $hash, $name = $line -split '\s+', 2
-            if ((Get-FileHash -Algorithm SHA256 -LiteralPath "releases/$name").Hash.ToLower() -ne $hash) { throw "Checksum mismatch: $name" }
+          $mcpb = Get-ChildItem releases -Filter '*-win32-x64.mcpb' | Sort-Object LastWriteTime | Select-Object -Last 1
+          $out = Join-Path $env:RUNNER_TEMP 'unpacked'
+          node node_modules/@anthropic-ai/mcpb/dist/cli/cli.js unpack $mcpb.FullName $out
+          foreach ($f in 'browser\chrome-headless-shell.exe', 'node_modules\@remotion\compositor-win32-x64-msvc\ffmpeg.exe', 'node_modules\@remotion\compositor-win32-x64-msvc\remotion.exe', 'node_modules\@remotion\compositor-win32-x64-msvc\zlib1.dll') {
+            $s = Get-AuthenticodeSignature (Join-Path $out $f)
+            if ($s.SignerCertificate.Thumbprint -ne $env:SIGNING_CERT_SHA1) { throw "$f is not signed by the test certificate ($($s.Status))" }
+            if (-not $s.TimeStamperCertificate) { throw "$f has no timestamp" }
           }
-          Write-Host "$($report.files.Count) signatures verified; not signable (reported): $($report.notSignable.Count)"
-      - name: Signed installer still installs and works (end to end)
-        env:
-          REELS_EXPECT_SIGNED_THUMBPRINT: ${{ env.SIGNING_CERT_SHA1 }}
-        run: npx vitest run --project e2e tests/e2e/installer.test.ts
-
-  real-claude-desktop:
-    name: Real Claude Desktop (MSIX) on a clean Windows runner
-    needs: windows-extension
-    runs-on: windows-latest
-    timeout-minutes: 30
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: claude-reels-windows
-          path: artifact
-      - name: Install Claude Desktop, then Claude Reels; verify; uninstall
-        shell: pwsh
-        run: |
-          $setup = (Get-ChildItem artifact -Recurse -Filter Claude-Reels-Setup-x64.exe | Select-Object -First 1).FullName
-          if (-not $setup) { throw 'installer not found in artifact' }
-          ./desktop/build/ci-real-claude.ps1 -Setup $setup
+          Write-Host 'Signatures verified.'
+      - name: The signed extension still makes a reel (end to end)
+        run: npx vitest run --project e2e tests/e2e/install.test.ts

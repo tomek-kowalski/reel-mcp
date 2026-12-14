@@ -118,9 +118,8 @@ Zgłoszenia: https://github.com/tomek-kowalski/reel-mcp/issues
 
 ## Dla programistów
 
-Główną formą instalacji jest pakiet rozszerzenia `.mcpb`. Instalator `Claude-Reels-Setup-x64.exe` jest
-drugą, pomocniczą formą: jest budowany i testowany przy każdym wydaniu, ale publikowany tylko wtedy, gdy
-skonfigurowane jest podpisywanie kodu (niepodpisany instalator wywołałby ostrzeżenie Windows).
+Jedyną formą instalacji jest pakiet rozszerzenia `.mcpb` dla Windows. Instalator `Claude-Reels-Setup-x64.exe`
+nie jest już budowany ani publikowany; jego kod (`installer/`, `build/installer.ts`) pozostaje w repozytorium.
 
 | Ścieżka | Zawartość |
 |---|---|
@@ -143,13 +142,13 @@ cd desktop
 npm ci
 npm run build                 # dist/: serwer, widok, kompozycje, muzyka, ikona
 npm run pack                  # releases/claude-reels-<wersja>-win32-x64.mcpb (--target all: wszystkie systemy)
-npm run installer             # releases/Claude-Reels-Setup-x64.exe (Inno Setup 6; zawiera Node.js, przeglądarkę, FFmpeg)
+npm run installer             # nieużywany: instalator EXE (Inno Setup 6; zawiera Node.js, przeglądarkę, FFmpeg)
 npm run check                 # sprawdzanie typów, lint, testy jednostkowe
 npm run test:integration      # prawdziwe konwersje i renderowanie przez serwer
 npm run test:e2e              # instalator i pakiet na czystym profilu + pełny przebieg w interfejsie
 ```
 
-**Instalator:** Inno Setup (`installer/claude-reels.iss`), dla bieżącego użytkownika, bez uprawnień administratora.
+**Instalator (nieużywany):** Inno Setup (`installer/claude-reels.iss`), dla bieżącego użytkownika, bez uprawnień administratora.
 Zawiera Node.js (oficjalna wersja, sprawdzona sumą SHA-256), Chrome Headless Shell (wersja przypięta przez Remotion)
 i FFmpeg. Dodaje jeden wpis `claude-reels` w `mcpServers` w pliku `claude_desktop_config.json` (udokumentowany
 sposób dodawania lokalnych serwerów MCP; pozostałe ustawienia bez zmian, z kopią zapasową) przez
