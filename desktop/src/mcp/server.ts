@@ -16,7 +16,8 @@ import { detectLanguage } from '../i18n/detect.ts';
 import { allMessages, t, type Lang } from '../i18n/messages.ts';
 
 const uiMessages = (lang: string) => ({ ...allMessages(lang), __lang: lang });
-import { createReel, getReel, latest, markUiSeen, reviseReel, waitFor, type Reel, type ReelVersion } from '../jobs/manager.ts';
+import { adjustedCount, createReel, getReel, latest, markUiSeen, reviseReel, versionStatusText, waitForStart, type Reel, type ReelVersion } from '../jobs/manager.ts';
+import type { MessageKey } from '../i18n/messages.ts';
 import { writePublishHandoff } from '../publish/handoff.ts';
 import { newerVersion, RELEASES_URL } from '../deps/update-check.ts';
 import { viewHtml } from './view-html.ts';
@@ -31,7 +32,7 @@ How to work:
 - Reply in the user's language (Polish, English or German).
 - Materials: when the user attached or mentions photos or videos (also "I have my own videos"), call add_media (it opens the normal "choose files" window so they can pick the same files from their computer; pass "paths" when you already know file paths). For a website address call analyze_website. Look at the returned images to understand the subject.
 - Then call create_reel once with a complete brief: headline, key points, call to action and both social descriptions written by you in the video language, using only facts from the user's words, their materials or the website. Never invent features, prices, numbers or testimonials.
-- The chat shows progress, the finished video, a Save button and copyable descriptions automatically. Do not ask for confirmation between steps. If create_reel says the reel is still being created, call reel_status every ~30 seconds until it is ready, then briefly tell the user it is ready (the video is also saved in their Videos folder).
+- create_reel returns immediately; creating the video takes from under a minute to several minutes. The chat window shows a progress bar, then the finished video, a Save button and copyable descriptions automatically. Do not ask for confirmation between steps. Tell the user briefly that the reel is being created and the progress is shown above. A reel that is "being created" has NOT failed: never say it could not be created unless reel_status reports that it could not be created. When the user asks, or to give them the descriptions afterwards, call reel_status (it answers immediately).
 - Changes ("shorter", "add our logo", "change the music", "more product photos", "more dynamic", "German version") → call revise_reel with only the changed fields (e.g. targetSeconds, logo, music, photos, style, or language plus translated texts).
 - "Remember this logo and colours as our company" → remember_brand.
 - The videos are assembled from the user's own materials (no AI-generated footage). Publishing to Facebook/Instagram is not done by this tool.`;
@@ -50,10 +51,17 @@ function thumbContent(a: Asset): { type: 'image'; data: string; mimeType: string
   return { type: 'image', data: readFileSync(a.thumb).toString('base64'), mimeType: 'image/jpeg' };
 }
 
+const IMPORT_TEXT: Record<ImportProblem['reason'], MessageKey> = { unsupported: 'import_unsupported', heic: 'import_unsupported', unreadable: 'import_unreadable', empty: 'import_empty', missing: 'import_missing', 'too-large': 'import_too_large' };
+
+/** A skipped file: always a warning, never "the reel cannot be created" (the other files are used). */
 function problemText(p: ImportProblem, lang: Lang): string {
-  const name = basename(p.file);
-  if (p.reason === 'heic') return `${t('err_unreadable_file', lang, { name })} ${t('note_heic', lang)}`;
-  return t('err_unreadable_file', lang, { name });
+  const text = t(IMPORT_TEXT[p.reason], lang, { name: basename(p.file) });
+  return p.reason === 'heic' ? `${text} ${t('note_heic', lang)}` : text;
+}
+
+/** Skipped files are warnings while other files remain usable; only "nothing usable" is an error. */
+export function importIssues(problems: ImportProblem[], imported: number, lang: Lang) {
+  return problems.map((p) => ({ level: imported > 0 ? ('WARNING' as const) : ('ERROR' as const), code: `import.${p.reason}`, message: problemText(p, lang) }));
 }
 
 function assetView(a: Asset) {
@@ -65,18 +73,31 @@ function assetView(a: Asset) {
   };
 }
 
-/** Structured state for the view (no file paths, no technical data). */
+/**
+ * Structured result of a reel job: one authoritative state, progress, blocking errors, warnings,
+ * information, automatic corrections, the verified output and its quality checks.
+ */
 export function reelView(reel: Reel, v: ReelVersion) {
-  const r = v.result;
+  const r = v.state === 'COMPLETED' ? v.result : undefined;
+  const plain = (list: Array<{ code: string; message: string; level?: string }>) => list.map(({ code, message, level }) => ({ code, message, ...(level ? { level } : {}) }));
   return {
     kind: 'reel' as const,
+    jobId: `${reel.reelId}-v${v.version}`,
     reelId: reel.reelId,
     version: v.version,
     title: reel.title,
     language: v.language,
-    status: v.status,
-    stageText: v.status === 'failed' ? (v.error ?? t('err_render', v.language)) : t(v.stage, v.language),
-    progress: v.progress,
+    state: v.state,
+    progress: Math.round(v.progress * 1000) / 1000,
+    statusText: versionStatusText(v),
+    recovering: v.recovering,
+    ready: Boolean(r),
+    errors: plain(v.errors),
+    warnings: plain(v.warnings),
+    info: plain(v.info),
+    corrections: plain(v.corrections),
+    outputPath: r?.video ?? null,
+    quality: r ? { status: r.quality?.status ?? r.validation, checksPassed: r.quality?.checksPassed ?? null, checksFailed: r.quality?.checksFailed ?? null, checksSkipped: r.quality?.checksSkipped ?? null } : null,
     ui: uiMessages(v.language),
     result: r
       ? {
@@ -85,9 +106,9 @@ export function reelView(reel: Reel, v: ReelVersion) {
           instagram: r.instagramText,
           fileName: basename(r.video),
           folderName: basename(r.folder),
-          checked: r.validation === 'passed',
+          checked: (r.quality?.status ?? r.validation) === 'passed',
           coverThumb: existsSync(r.cover) ? `data:image/png;base64,${readFileSync(r.cover).toString('base64')}` : null,
-          previewBytes: existsSync(r.preview) ? statSync(r.preview).size : 0,
+          previewBytes: r.preview && existsSync(r.preview) ? statSync(r.preview).size : 0,
         }
       : null,
   };
@@ -96,24 +117,34 @@ export function reelView(reel: Reel, v: ReelVersion) {
 let updateNote: string | null = null;
 
 function reelText(reel: Reel, v: ReelVersion): string {
-  const r = v.result;
-  if (v.status === 'failed') return `Reel ${reel.reelId} (version ${v.version}) could not be created. Tell the user: ${v.error}`;
-  if (!r) return `Reel ${reel.reelId} version ${v.version} is being created (${Math.round(v.progress * 100)}%: ${t(v.stage, v.language)}). The chat window shows the progress and the finished video. Call reel_status in about 30 seconds (repeat until it is ready) so you can tell the user it is done and give them the descriptions.`;
-  const notes = v.notes.filter((n) => !n.startsWith('missing-asset')).map((n) => `note:${n}`);
+  const status = versionStatusText(v);
+  if (v.state === 'FAILED') return `Reel ${reel.reelId} (version ${v.version}) could not be created. Tell the user: ${status}`;
+  if (v.state === 'CANCELLED') return `Reel ${reel.reelId} (version ${v.version}) was cancelled. Nothing else to do unless the user asks again.`;
+  const r = v.state === 'COMPLETED' ? v.result : undefined;
+  if (!r) {
+    return `Reel ${reel.reelId} version ${v.version} is being created (${Math.round(v.progress * 100)}%: ${status}). This is normal progress, not a failure. The chat window shows the progress bar and then the finished video. Call reel_status again later (it answers immediately) to tell the user when the reel is finished and to give them the descriptions.`;
+  }
+  const adjusted = adjustedCount(v) > 0;
   return [
-    `Reel ${reel.reelId} version ${v.version} is ready (${r.durationSeconds.toFixed(1)} s, ${v.language}). Quality check: ${r.validation === 'passed' ? 'passed' : 'warnings'}.`,
+    `Reel ${reel.reelId} version ${v.version} is ready (${r.durationSeconds.toFixed(1)} s, ${v.language}). Quality check: passed (verified file: ${r.video}).`,
+    `Tell the user: ${status}`,
     `It is saved in the user's Videos folder ("Claude Reels/${basename(r.folder)}"). The chat window shows the video, a Save button and copy buttons.`,
     `Facebook description:\n${r.facebookText}`,
     `Instagram description:\n${r.instagramText}`,
+    adjusted ? `Mention briefly (the reel was made successfully): ${[...v.warnings, ...v.corrections.filter((c) => c.code !== 'image-resized')].map((x) => x.message).join(' ')}` : '',
     updateNote,
-    notes.length ? `Internal notes (explain simply only if relevant): ${notes.join(', ')}. voice-unavailable = no voice for this language is installed on the computer, so the video has no narration; music-unavailable = built-in music missing.` : '',
   ]
     .filter(Boolean)
     .join('\n\n');
 }
 
+/** Tool result for a reel: isError only when the job really failed. */
+export function reelResult(reel: Reel, v: ReelVersion, cover: { type: 'image'; data: string; mimeType: string } | null) {
+  return { content: [textContent(reelText(reel, v)), ...(cover ? [cover] : [])], structuredContent: reelView(reel, v), ...(v.state === 'FAILED' ? { isError: true } : {}) };
+}
+
 async function coverImage(v: ReelVersion): Promise<{ type: 'image'; data: string; mimeType: string } | null> {
-  if (!v.result || !existsSync(v.result.cover)) return null;
+  if (v.state !== 'COMPLETED' || !v.result || !existsSync(v.result.cover)) return null;
   return { type: 'image', data: readFileSync(v.result.cover).toString('base64'), mimeType: 'image/png' };
 }
 
@@ -149,7 +180,14 @@ export function createServer(): McpServer {
       const { assets, problems } = await importFiles(chosen, 'user');
       const content: Array<ReturnType<typeof textContent> | { type: 'image'; data: string; mimeType: string }> = [
         textContent(
-          [`Prepared ${assets.length} file(s) for purpose "${purpose}":`, ...assets.map(describeAsset), problems.length ? `Problems (tell the user briefly): ${problems.map((p) => problemText(p, lang)).join(' ')}` : ''].filter(Boolean).join('\n'),
+          [
+            `Prepared ${assets.length} file(s) for purpose "${purpose}":`,
+            ...assets.map(describeAsset),
+            problems.length && assets.length ? `Skipped files (warning, not an error – the reel can be made from the other files; mention briefly): ${problems.map((p) => problemText(p, lang)).join(' ')}` : '',
+            problems.length && !assets.length ? `None of the chosen files can be used: ${problems.map((p) => problemText(p, lang)).join(' ')} Ask the user for other photos or videos.` : '',
+          ]
+            .filter(Boolean)
+            .join('\n'),
         ),
       ];
       let images = 0;
@@ -157,7 +195,7 @@ export function createServer(): McpServer {
         for (const img of assetImages(a)) if (images++ < 14) content.push(img);
         if (a.video?.keyframes.length) content.push(textContent(`Frames above for ${a.id} at ${a.video.keyframes.slice(0, 3).map((k) => `${k.t.toFixed(1)} s`).join(', ')}.`));
       }
-      return { content, structuredContent: { kind: 'media', assets: assets.map(assetView), problems: problems.map((p) => problemText(p, lang)), ui: uiMessages(lang) } };
+      return { content, structuredContent: { kind: 'media', assets: assets.map(assetView), problems: problems.map((p) => problemText(p, lang)), issues: importIssues(problems, assets.length, lang), ui: uiMessages(lang) } };
     },
   );
 
@@ -212,10 +250,10 @@ export function createServer(): McpServer {
       _meta: ui,
     },
     async (brief) => {
-      const reel = createReel(brief);
-      const v = (await waitFor(reel.reelId, 90_000)) ?? latest(reel);
-      const cover = await coverImage(v);
-      return { content: [textContent(reelText(reel, v)), ...(cover ? [cover] : [])], structuredContent: reelView(reel, v) };
+      const created = createReel(brief);
+      const v = (await waitForStart(created.reelId)) ?? latest(created);
+      const reel = getReel(created.reelId) ?? created;
+      return reelResult(reel, v, await coverImage(v));
     },
   );
 
@@ -232,9 +270,8 @@ export function createServer(): McpServer {
     async ({ reelId, changes }) => {
       const reel = reviseReel(reelId, changes);
       if (!reel) return { content: [textContent(`Unknown reel. Tell the user: ${t('err_unknown_reel', 'pl')}`)], isError: true };
-      const v = (await waitFor(reelId, 90_000)) ?? latest(reel);
-      const cover = await coverImage(v);
-      return { content: [textContent(reelText(reel, v)), ...(cover ? [cover] : [])], structuredContent: reelView(reel, v) };
+      const v = (await waitForStart(reelId)) ?? latest(reel);
+      return reelResult(getReel(reelId) ?? reel, v, await coverImage(v));
     },
   );
 
@@ -245,8 +282,7 @@ export function createServer(): McpServer {
       const reel = getReel(reelId);
       if (!reel) return { content: [textContent('Unknown reel.')], isError: true };
       const v = latest(reel);
-      const cover = await coverImage(v);
-      return { content: [textContent(reelText(reel, v)), ...(cover ? [cover] : [])] };
+      return reelResult(reel, v, await coverImage(v));
     },
   );
 
@@ -256,7 +292,7 @@ export function createServer(): McpServer {
     if (!reel) return { content: [textContent('unknown')], isError: true };
     markUiSeen(reelId);
     const v = latest(reel);
-    return { content: [textContent(t(v.stage, v.language))], structuredContent: reelView(reel, v) };
+    return { content: [textContent(versionStatusText(v))], structuredContent: reelView(reel, v) };
   });
 
   registerAppTool(
@@ -265,7 +301,7 @@ export function createServer(): McpServer {
     { title: 'Preview data', description: 'Preview video bytes for the view.', inputSchema: z.object({ reelId: z.string(), version: z.number().int(), offset: z.number().int().min(0), length: z.number().int().min(1).max(4_000_000) }), _meta: appOnly },
     async ({ reelId, version, offset, length }) => {
       const v = getReel(reelId)?.versions.find((x) => x.version === version);
-      if (!v?.result || !existsSync(v.result.preview)) return { content: [textContent('not ready')], isError: true };
+      if (!v?.result || v.state !== 'COMPLETED' || !v.result.preview || !existsSync(v.result.preview)) return { content: [textContent('not ready')], isError: true };
       const buf = readFileSync(v.result.preview);
       const chunk = buf.subarray(offset, offset + length);
       return { content: [textContent(`${chunk.length}`)], structuredContent: { data: chunk.toString('base64'), total: buf.length, offset } };
@@ -275,7 +311,7 @@ export function createServer(): McpServer {
   registerAppTool(server, 'save_reel', { title: 'Save the video', description: 'Opens the normal "Save as" window so the user can save the finished MP4 (with cover and descriptions) where they like.', inputSchema: z.object({ reelId: z.string() }), _meta: ui }, async ({ reelId }) => {
     const reel = getReel(reelId);
     const v = reel ? latest(reel) : null;
-    if (!v?.result) return { content: [textContent('The reel is not ready yet.')], isError: true };
+    if (!v?.result || v.state !== 'COMPLETED') return { content: [textContent('The reel is not ready yet.')], isError: true };
     const target = await chooseSavePath(t('ui_save', v.language), v.result.video);
     if (!target) return { content: [textContent('cancelled')], structuredContent: { saved: false } };
     const dest = target.toLowerCase().endsWith('.mp4') ? target : `${target}.mp4`;
@@ -291,14 +327,14 @@ export function createServer(): McpServer {
 
   registerAppTool(server, 'ui_open', { title: 'Open', description: 'Play the video or show its folder.', inputSchema: z.object({ reelId: z.string(), what: z.enum(['video', 'folder']) }), _meta: appOnly }, async ({ reelId, what }) => {
     const v = getReel(reelId) ? latest(getReel(reelId)!) : null;
-    if (!v?.result) return { content: [textContent('not ready')], isError: true };
+    if (!v?.result || v.state !== 'COMPLETED') return { content: [textContent('not ready')], isError: true };
     const ok = what === 'video' ? await openWithDefaultApp(v.result.video) : await revealInFolder(v.result.video);
     return { content: [textContent(ok ? 'ok' : 'failed')], structuredContent: { ok } };
   });
 
   registerAppTool(server, 'ui_copy', { title: 'Copy text', description: 'Copy a description to the clipboard.', inputSchema: z.object({ reelId: z.string(), which: z.enum(['facebook', 'instagram']) }), _meta: appOnly }, async ({ reelId, which }) => {
     const v = getReel(reelId) ? latest(getReel(reelId)!) : null;
-    if (!v?.result) return { content: [textContent('not ready')], isError: true };
+    if (!v?.result || v.state !== 'COMPLETED') return { content: [textContent('not ready')], isError: true };
     const ok = await copyToClipboard(which === 'facebook' ? v.result.facebookText : v.result.instagramText);
     return { content: [textContent(ok ? t('copied', v.language) : 'failed')], structuredContent: { ok } };
   });
@@ -306,7 +342,7 @@ export function createServer(): McpServer {
   registerAppTool(server, 'ui_add_media', { title: 'Add more media', description: 'Choose more files or a folder from the view.', inputSchema: z.object({ language: z.enum(['pl', 'en', 'de']).default('pl'), folder: z.boolean().default(false) }), _meta: appOnly }, async ({ language, folder }) => {
     const chosen = folder ? await chooseFolderMedia(t('ui_add_folder', language)) : await chooseFiles({ title: t('ui_add_photos', language), kind: 'media' });
     const { assets, problems } = await importFiles(chosen, 'user');
-    return { content: [textContent(assets.map(describeAsset).join('\n') || 'none')], structuredContent: { kind: 'media', assets: assets.map(assetView), problems: problems.map((p) => problemText(p, language)), ui: uiMessages(language) } };
+    return { content: [textContent(assets.map(describeAsset).join('\n') || 'none')], structuredContent: { kind: 'media', assets: assets.map(assetView), problems: problems.map((p) => problemText(p, language)), issues: importIssues(problems, assets.length, language), ui: uiMessages(language) } };
   });
 
   server.registerTool(
@@ -347,7 +383,7 @@ export function createServer(): McpServer {
     async ({ reelId }) => {
       const reel = getReel(reelId);
       const v = reel ? latest(reel) : null;
-      if (!reel || !v?.result) return { content: [textContent('The reel is not ready.')], isError: true };
+      if (!reel || !v?.result || v.state !== 'COMPLETED') return { content: [textContent('The reel is not ready.')], isError: true };
       const file = writePublishHandoff(reel, v);
       return { content: [textContent(`Hand-off prepared (${file}). Nothing was published. To publish, a separate Facebook/Instagram connector must be used and the user must approve the post there.`)] };
     },

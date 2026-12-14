@@ -109,7 +109,7 @@ describe('paths and publishing hand-off', () => {
   it('never marks content as approved for publishing', () => {
     const h = buildHandoff(
       { reelId: 'r12345678', title: 't', createdAt: '', versions: [] },
-      { version: 1, status: 'done', stage: 'done', progress: 1, brief: {} as never, language: 'pl', notes: [], startedAt: '', result: { video: 'v.mp4', cover: 'c.png', facebookText: 'fb', instagramText: 'ig', durationSeconds: 15, validation: 'passed' } as never },
+      { version: 1, state: 'COMPLETED', recovering: false, firstSetup: false, progress: 1, brief: {} as never, language: 'pl', errors: [], warnings: [], info: [], corrections: [], attempts: 1, owner: null, startedAt: '', result: { video: 'v.mp4', cover: 'c.png', facebookText: 'fb', instagramText: 'ig', durationSeconds: 15, validation: 'passed' } as never },
     );
     expect(h.approval).toEqual({ required: true, status: 'pending' });
     expect(h.footage).toBe('assembled-from-user-materials');

@@ -8,6 +8,7 @@ import { decodePng } from '../validation/png.ts';
 import { detectType } from './detect.ts';
 import { analyzeVideo } from './video-analysis.ts';
 import { assetDir, newAssetId, saveAsset } from './store.ts';
+import type { AssetCorrection } from './types.ts';
 import type { Asset } from './types.ts';
 
 export const MAX_IMAGE_SIDE = 2160;
@@ -29,6 +30,8 @@ interface ProcessedImage {
   mime: 'image/jpeg' | 'image/png';
   width: number;
   height: number;
+  /** Scaled down from a larger original. */
+  resized: boolean;
   hasAlpha: boolean;
   palette: string[];
   thumb: string; // base64 JPEG
@@ -121,6 +124,7 @@ async function processImage(bytes: Buffer, mime: string, maxSide = MAX_IMAGE_SID
           mime: (hasAlpha ? 'image/png' : 'image/jpeg') as 'image/png' | 'image/jpeg',
           width: w,
           height: h,
+          resized: scale < 1,
           hasAlpha,
           palette,
           thumb: await toB64(thumb, 'image/jpeg', 0.82),
@@ -143,7 +147,10 @@ export async function importImage(file: string, source: Asset['source'], origin:
   writeFileSync(out, Buffer.from(img.data, 'base64'));
   const thumb = join(dir, 'thumb.jpg');
   writeFileSync(thumb, Buffer.from(img.thumb, 'base64'));
-  return saveAsset({ id, kind: 'image', name: basename(file), file: out, thumb, width: img.width, height: img.height, durationSeconds: null, hasAlpha: img.hasAlpha, palette: img.palette, source, origin, createdAt: new Date().toISOString() });
+  const corrections: AssetCorrection[] = [];
+  if (img.resized) corrections.push('image-resized');
+  if (!['jpeg', 'png'].includes(format)) corrections.push('image-converted');
+  return saveAsset({ id, kind: 'image', name: basename(file), file: out, thumb, width: img.width, height: img.height, durationSeconds: null, hasAlpha: img.hasAlpha, palette: img.palette, source, origin, corrections, createdAt: new Date().toISOString() });
 }
 
 const HDR_TRANSFERS = new Set(['smpte2084', 'arib-std-b67']);
@@ -227,6 +234,7 @@ async function importVideo(file: string, source: Asset['source'], origin: string
     palette: thumbImg.palette,
     source,
     origin,
+    corrections: compatible ? [] : ['video-converted'],
     createdAt: new Date().toISOString(),
     video: { container, codec: v.codec_name ?? 'unknown', audioCodec: a?.codec_name ?? null, fps: Math.round(avgFps * 100) / 100, variableFrameRate: vfr, rotation, hdr, colorTransfer: transfer, normalized: !compatible, analysis, keyframes },
   });

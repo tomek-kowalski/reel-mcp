@@ -28,16 +28,42 @@ function measure(word: string, size: number, i: FitInput): number {
   }).width;
 }
 
-/** Largest size at which the text wraps into the box. Measured with real fonts in the browser. */
-export function fitTextToBox(i: FitInput): { fontSize: number; lines: number; overflow: boolean } {
+/** Number of lines a word wider than the box takes when the browser breaks it (overflow-wrap). */
+function brokenWordLines(word: string, size: number, i: FitInput): number {
+  let lines = 1;
+  let start = 0;
+  for (let end = 1; end <= word.length; end++) {
+    if (measure(word.slice(start, end), size, i) > i.width) {
+      if (end - 1 === start) return Infinity; // a single letter does not fit
+      lines++;
+      start = end - 1;
+    }
+  }
+  return lines;
+}
+
+/**
+ * Largest size at which the text wraps into the box. Measured with real fonts in the browser.
+ * Words are kept whole whenever possible; only when a single word (e.g. a long German compound)
+ * is wider than the box even at the smallest size is it broken across lines, exactly as the
+ * element's CSS (overflow-wrap: break-word) does, and `broken` is set.
+ */
+export function fitTextToBox(i: FitInput): { fontSize: number; lines: number; overflow: boolean; broken: boolean } {
   const words = i.text.split(/\s+/).filter(Boolean);
-  const fits = (size: number): { ok: boolean; lines: number } => {
+  const fits = (size: number, breakWords: boolean): { ok: boolean; lines: number } => {
     const space = measure(' ', size, i);
     let lines = 1;
     let lineWidth = 0;
     for (const w of words) {
       const ww = measure(w, size, i);
-      if (ww > i.width) return { ok: false, lines: Infinity };
+      if (ww > i.width) {
+        if (!breakWords) return { ok: false, lines: Infinity };
+        const extra = brokenWordLines(w, size, i);
+        if (!Number.isFinite(extra)) return { ok: false, lines: Infinity };
+        lines += (lineWidth === 0 ? 0 : 1) + extra - 1;
+        lineWidth = i.width; // the last piece is treated as a full line
+        continue;
+      }
       if (lineWidth === 0) lineWidth = ww;
       else if (lineWidth + space + ww <= i.width) lineWidth += space + ww;
       else {
@@ -48,16 +74,23 @@ export function fitTextToBox(i: FitInput): { fontSize: number; lines: number; ov
     const ok = lines * size * i.lineHeight <= i.height && (i.maxLines === undefined || lines <= i.maxLines);
     return { ok, lines };
   };
-  let lo = i.min;
-  let hi = i.max;
-  if (fits(hi).ok) return { fontSize: hi, lines: fits(hi).lines, overflow: false };
-  if (!fits(lo).ok) return { fontSize: lo, lines: fits(lo).lines, overflow: true };
-  while (hi - lo > 1) {
-    const mid = Math.floor((lo + hi) / 2);
-    if (fits(mid).ok) lo = mid;
-    else hi = mid;
-  }
-  return { fontSize: lo, lines: fits(lo).lines, overflow: false };
+  const search = (breakWords: boolean): { fontSize: number; lines: number } | null => {
+    let lo = i.min;
+    let hi = i.max;
+    if (fits(hi, breakWords).ok) return { fontSize: hi, lines: fits(hi, breakWords).lines };
+    if (!fits(lo, breakWords).ok) return null;
+    while (hi - lo > 1) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (fits(mid, breakWords).ok) lo = mid;
+      else hi = mid;
+    }
+    return { fontSize: lo, lines: fits(lo, breakWords).lines };
+  };
+  const whole = search(false);
+  if (whole) return { ...whole, overflow: false, broken: false };
+  const broken = search(true);
+  if (broken) return { ...broken, overflow: false, broken: true };
+  return { fontSize: i.min, lines: fits(i.min, true).lines, overflow: true, broken: false };
 }
 
 /**

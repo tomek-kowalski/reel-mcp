@@ -20,6 +20,9 @@ export interface VideoMeta {
 export type AssetKind = 'image' | 'video' | 'audio';
 
 /** A media file prepared for rendering (converted, resized, probed). */
+/** image-resized: scaled down to the working size; image-converted: saved as JPG/PNG; video-converted: rotation, codec, frame rate or HDR normalized. */
+export type AssetCorrection = 'image-resized' | 'image-converted' | 'video-converted';
+
 export interface Asset {
   id: string;
   kind: AssetKind;
@@ -40,6 +43,8 @@ export interface Asset {
   origin: string;
   /** Licence or origin note (required for music). */
   license?: string;
+  /** Automatic corrections made on import (the original file is never changed). */
+  corrections?: AssetCorrection[];
   video?: VideoMeta;
   createdAt: string;
 }

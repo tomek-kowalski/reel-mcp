@@ -5,15 +5,24 @@ import { App } from '@modelcontextprotocol/ext-apps';
 interface Messages {
   [key: string]: string;
 }
+type JobState = 'IDLE' | 'VALIDATING' | 'PREPARING' | 'RENDERING' | 'VERIFYING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+interface Note {
+  code: string;
+  message: string;
+}
 interface ReelState {
   kind: 'reel';
   reelId: string;
   version: number;
   title: string;
   language: string;
-  status: 'queued' | 'working' | 'done' | 'failed';
-  stageText: string;
+  /** The single authoritative state; statusText is derived from it on the server. */
+  state: JobState;
+  statusText: string;
   progress: number;
+  ready: boolean;
+  warnings: Note[];
+  corrections: Note[];
   ui: Messages;
   result: null | { durationSeconds: number; facebook: string; instagram: string; fileName: string; folderName: string; checked: boolean; coverThumb: string | null; previewBytes: number };
 }
@@ -21,8 +30,11 @@ interface MediaState {
   kind: 'media';
   assets: Array<{ id: string; name: string; kind: string; thumb: string | null }>;
   problems: string[];
+  issues?: Array<{ level: 'WARNING' | 'ERROR'; message: string }>;
   ui: Messages;
 }
+
+const TERMINAL: JobState[] = ['COMPLETED', 'FAILED', 'CANCELLED'];
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const app = new App({ name: 'Claude Reels', version: '0.3.0' }, {});
@@ -77,10 +89,11 @@ function renderMedia(s: MediaState) {
     grid.append(fig);
   }
   $('media-problems').innerHTML = '';
-  for (const p of s.problems) {
+  const issues = s.issues ?? s.problems.map((message) => ({ level: 'WARNING' as const, message }));
+  for (const p of issues) {
     const el = document.createElement('p');
-    el.className = 'problem';
-    el.textContent = p;
+    el.className = p.level === 'ERROR' ? 'problem error' : 'problem';
+    el.textContent = p.message;
     $('media-problems').append(el);
   }
 }
@@ -122,24 +135,42 @@ async function loadPreview(s: ReelState) {
   }
 }
 
+/** Older or newer state for the same version arriving late must not move the view backwards. */
+function isStale(s: ReelState): boolean {
+  if (!current || current.reelId !== s.reelId) return false;
+  if (s.version < current.version) return true;
+  return s.version === current.version && TERMINAL.includes(current.state) && !TERMINAL.includes(s.state);
+}
+
 function renderReel(s: ReelState) {
+  if (isStale(s)) return;
   current = s;
   ui = s.ui ?? ui;
   labels();
   $('reel').hidden = false;
   setText('title', s.title);
-  setText('status', s.stageText);
+  setText('status', s.statusText);
+  $('status').className = s.state === 'FAILED' ? 'status failed' : 'status';
   ($('bar-fill') as HTMLDivElement).style.width = `${Math.round(s.progress * 100)}%`;
-  const done = s.status === 'done' && s.result;
-  $('bar').hidden = Boolean(done) || s.status === 'failed';
+  const terminal = TERMINAL.includes(s.state);
+  const done = s.state === 'COMPLETED' && s.ready && s.result;
+  $('bar').hidden = terminal;
   $('actions').hidden = !done;
   $('descs').hidden = !done;
-  $('change').hidden = s.status === 'working' || s.status === 'queued';
-  if (!done && s.status !== 'failed') {
-    setText('spinner', `${Math.round(s.progress * 100)}%`);
+  $('change').hidden = !terminal;
+  if (!terminal) setText('spinner', `${Math.round(s.progress * 100)}%`);
+  const notes = done ? [...(s.warnings ?? []), ...(s.corrections ?? []).filter((c) => c.code !== 'image-resized')] : [];
+  $('notes').innerHTML = '';
+  for (const n of notes) {
+    const li = document.createElement('li');
+    li.textContent = n.message;
+    $('notes').append(li);
   }
+  $('notes').hidden = notes.length === 0;
+  $('notes-title').hidden = notes.length === 0;
+  setText('notes-title', ui.ui_notes ?? '');
   if (done && s.result) {
-    setText('status', `${s.stageText} (${s.result.durationSeconds.toFixed(1)} s)`);
+    setText('status', `${s.statusText} (${s.result.durationSeconds.toFixed(1)} s)`);
     setText('fb', s.result.facebook);
     setText('ig', s.result.instagram);
     setText('note', ui.ui_ai_footage ?? '');
@@ -150,7 +181,7 @@ function renderReel(s: ReelState) {
       void app.updateModelContext({ content: [{ type: 'text', text: summary }] }).catch(() => undefined);
     }
   }
-  if (s.status === 'queued' || s.status === 'working') schedulePoll();
+  if (!terminal) schedulePoll();
 }
 
 function schedulePoll() {

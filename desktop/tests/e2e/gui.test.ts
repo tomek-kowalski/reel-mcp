@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { build } from 'esbuild';
 import type { Browser, Page } from 'playwright-core';
 import { closeSharedBrowser, sharedBrowser } from '../../src/deps/browser.ts';
+import { FAILURE_TEXTS } from '../../src/jobs/state.ts';
 import { cleanup, connect, ROOT, tempDir, type Connected } from '../helpers.ts';
 
 /**
@@ -148,8 +149,20 @@ describe('graphical workflow in the chat view', () => {
     const view = frame(page);
     await expect.poll(async () => view.locator('#title').textContent()).toBe('Nowe szafki');
     await page.screenshot({ path: join(shots, 'gui-2-progress.png') });
+    // While the reel is made, the view shows only progress (no time limit) and never a failure text.
+    const statuses = new Set<string>();
+    expect((result as { isError?: boolean }).isError).toBeFalsy();
+    await expect
+      .poll(
+        async () => {
+          statuses.add((await view.locator('#status').textContent()) ?? '');
+          return view.locator('#phone video').count();
+        },
+        { timeout: 900_000, interval: 1000 },
+      )
+      .toBe(1);
+    expect([...statuses].filter((st) => FAILURE_TEXTS.some((f) => st.includes(f)))).toEqual([]);
     // The finished video plays inside the chat.
-    await expect.poll(async () => view.locator('#phone video').count(), { timeout: 900_000, interval: 2000 }).toBe(1);
     await expect.poll(async () => view.locator('#phone video').evaluate((v) => (v as HTMLVideoElement).readyState), { timeout: 30_000 }).toBeGreaterThanOrEqual(2);
     const dims = await view.locator('#phone video').evaluate((v) => [(v as HTMLVideoElement).videoWidth, (v as HTMLVideoElement).videoHeight]);
     expect(dims).toEqual([540, 960]);

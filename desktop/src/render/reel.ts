@@ -11,7 +11,8 @@ import { REQUIRED_OUTPUT_CHECKS, validateOutput } from '../validation/validate-o
 import { validateAssets } from './assets.ts';
 import { getPlatform } from './platforms.ts';
 import { buildRenderProps } from './render-props.ts';
-import { validateTimeline } from './timing.ts';
+import { planTimeline, validateTimeline } from './timing.ts';
+import type { QualitySummary } from './verify-output.ts';
 
 export interface RenderInput {
   reelId: string;
@@ -27,7 +28,14 @@ export interface RenderInput {
   /** Appended to file names of later versions, e.g. "-v2" or "-v3-de". */
   nameSuffix: string;
   onProgress: (stage: 'compose' | 'render' | 'render_late' | 'finish' | 'check' | 'retry', fraction: number) => void;
+  /** Second attempt after a renderer crash: one browser tab, slower but more robust. */
+  safeMode?: boolean;
+  /** Aborts the render (cancelled or failed job). */
+  signal?: AbortSignal;
 }
+
+/** Automatic adjustments made while rendering (the result is still correct). */
+export type RenderAdjustment = 'text-smaller' | 'preview-unavailable';
 
 export interface RenderResult {
   video: string;
@@ -39,7 +47,11 @@ export interface RenderResult {
   facebookFile: string;
   instagramFile: string;
   durationSeconds: number;
+  /** Duration planned by the timeline, which the file must match. */
+  plannedDurationSeconds: number;
   validation: 'passed' | 'failed' | 'incomplete';
+  quality: QualitySummary;
+  adjustments: RenderAdjustment[];
   report: ReturnType<Report['toJSON']>;
   internalDir: string;
 }
@@ -100,8 +112,9 @@ export function formatDescription(caption: string, hashtags: string[], max = 30)
 }
 
 /**
- * Renders one version of a reel, validates it, and recovers automatically from common problems
- * (text too long → smaller type; renderer crash → retry with safer settings).
+ * Renders one version of a reel and runs the quality checks. Text that does not fit is corrected
+ * automatically (smaller type, rendered again). A renderer crash is thrown to the caller, which
+ * decides whether to retry (see jobs/manager.ts).
  */
 export async function renderReel(input: RenderInput): Promise<RenderResult> {
   const internalDir = join(subdir('jobs'), input.reelId, `v${input.version}`);
@@ -124,7 +137,7 @@ export async function renderReel(input: RenderInput): Promise<RenderResult> {
 
   const executable = await ensureRenderingBrowser();
   const media = await probeMedia(input.config, internalDir);
-  const { renderMedia, renderStill, selectComposition } = await import('@remotion/renderer');
+  const { renderMedia, renderStill, selectComposition, makeCancelSignal } = await import('@remotion/renderer');
   const binariesDirectory = remotionBinariesDir();
 
   const folder = join(videosDir(), `${slugify(input.title)}`);
@@ -137,15 +150,23 @@ export async function renderReel(input: RenderInput): Promise<RenderResult> {
   let config = input.config;
   let attempt = 0;
   let layoutReport: Report;
+  const adjustments: RenderAdjustment[] = [];
   const rawFile = join(internalDir, 'render.mp4');
+  const aborted = () => {
+    if (input.signal?.aborted) throw new Error('render cancelled');
+  };
   for (;;) {
     attempt++;
+    aborted();
     const { props, staged } = buildRenderProps({ config, projectDir: internalDir, language: input.language, brand: input.brand, brandDir: input.brandDir, media, layoutProbe: true });
     // Job assets and brand files (logo, fonts) go into the site's public folder.
     for (const st of staged) if (!st.publicPath.startsWith('https://')) linkOrCopy(st.file, join(site, 'public', ...st.publicPath.split('/')));
     const inputProps = props as unknown as Record<string, unknown>;
     const logs: string[] = [];
-    try {
+    {
+      const { cancelSignal, cancel } = makeCancelSignal();
+      const onAbort = () => cancel();
+      input.signal?.addEventListener('abort', onAbort, { once: true });
       const composition = await selectComposition({ serveUrl: site, id: 'Reel', inputProps, browserExecutable: executable, binariesDirectory, logLevel: 'error' });
       input.onProgress('render', 0);
       await renderMedia({
@@ -163,13 +184,16 @@ export async function renderReel(input: RenderInput): Promise<RenderResult> {
         overwrite: true,
         browserExecutable: executable,
         binariesDirectory,
-        concurrency: attempt > 1 ? 1 : null,
+        concurrency: input.safeMode ? 1 : null,
+        cancelSignal,
         logLevel: 'error',
         onBrowserLog: (l) => {
           if (l.text.startsWith('[reels:')) logs.push(l.text);
         },
         onProgress: ({ progress }) => input.onProgress(progress < 0.55 ? 'render' : 'render_late', progress),
       });
+      input.signal?.removeEventListener('abort', onAbort);
+      aborted();
       input.onProgress('finish', 0.95);
       await ffmpeg(['-y', '-i', rawFile, '-c', 'copy', '-map', '0', '-movflags', '+faststart', video]);
       const coverComp = await selectComposition({ serveUrl: site, id: 'Cover', inputProps, browserExecutable: executable, binariesDirectory, logLevel: 'error' });
@@ -182,30 +206,35 @@ export async function renderReel(input: RenderInput): Promise<RenderResult> {
         // Recover: longer texts (often German/Polish) get smaller type, then render again.
         log('info', 'text overflow, re-rendering with smaller type', layoutReport.errors);
         input.onProgress('retry', 0);
+        if (!adjustments.includes('text-smaller')) adjustments.push('text-smaller');
         config = { ...config, typography: { ...config.typography, scale: Math.max(0.65, config.typography.scale * 0.85) } };
         continue;
       }
       break;
-    } catch (e) {
-      log('error', `render attempt ${attempt} failed`, e);
-      if (attempt >= 2) throw e;
-      input.onProgress('retry', 0);
     }
   }
 
   input.onProgress('check', 0.97);
+  aborted();
   const duration = Number((await ffprobe(video)).format.duration ?? 0);
+  const plannedDurationSeconds = planTimeline(config).durationSeconds;
   const out = await validateOutput(
     video,
-    { width: config.format.width, height: config.format.height, fps: config.format.fps, durationSeconds: duration, expectAudio: Boolean(config.audio.music) || Object.keys(config.audio.voiceover).length > 0, platforms: config.platforms.map((p) => getPlatform(p)) },
+    { width: config.format.width, height: config.format.height, fps: config.format.fps, durationSeconds: plannedDurationSeconds, expectAudio: Boolean(config.audio.music) || Object.keys(config.audio.voiceover).length > 0, platforms: config.platforms.map((p) => getPlatform(p)) },
     join(internalDir, 'frames'),
   );
   out.report.merge(layoutReport);
   const status = out.report.status(REQUIRED_OUTPUT_CHECKS);
 
-  // Small preview for the chat window.
+  // Small preview for the chat window (optional: the full video does not depend on it).
   const preview = join(internalDir, 'preview.mp4');
-  await ffmpeg(['-y', '-i', video, '-vf', 'scale=540:-2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '30', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', preview]);
+  try {
+    await ffmpeg(['-y', '-i', video, '-vf', 'scale=540:-2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '30', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', preview]);
+  } catch (e) {
+    log('warn', 'preview could not be made', e);
+    rmSync(preview, { force: true });
+    adjustments.push('preview-unavailable');
+  }
 
   const names = DESC_NAMES[input.language] ?? DESC_NAMES.en!;
   const facebookText = formatDescription(input.descriptions.facebook, input.descriptions.hashtags, 5);
@@ -221,5 +250,7 @@ export async function renderReel(input: RenderInput): Promise<RenderResult> {
   rmSync(rawFile, { force: true });
   rmSync(site, { recursive: true, force: true });
   log('info', `reel ${input.reelId} v${input.version} rendered`, { video, status, sizeBytes: statSync(video).size });
-  return { video, preview, cover, folder, facebookText, instagramText, facebookFile, instagramFile, durationSeconds: duration, validation: status, report, internalDir };
+  const failedChecks = [...new Set([...report.checks.filter((c) => c.status === 'failed').map((c) => c.id), ...report.errors.map((e) => e.code)])];
+  const quality: QualitySummary = { status, checksPassed: Number(report.summary.checksPassed), checksFailed: Number(report.summary.checksFailed), checksSkipped: Number(report.summary.checksSkipped), failed: failedChecks };
+  return { video, preview, cover, folder, facebookText, instagramText, facebookFile, instagramFile, durationSeconds: duration, plannedDurationSeconds, validation: status, quality, adjustments, report, internalDir };
 }
