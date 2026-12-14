@@ -37,7 +37,7 @@ interface MediaState {
 const TERMINAL: JobState[] = ['COMPLETED', 'FAILED', 'CANCELLED'];
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const app = new App({ name: 'Claude Reels', version: '0.3.0' }, {});
+const app = new App({ name: 'Claude Reels', version: '0.3.1' }, {});
 let current: ReelState | null = null;
 let polling: ReturnType<typeof setTimeout> | null = null;
 let previewFor = '';

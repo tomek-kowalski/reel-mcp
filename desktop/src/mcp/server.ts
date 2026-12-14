@@ -23,7 +23,7 @@ import { newerVersion, RELEASES_URL } from '../deps/update-check.ts';
 import { viewHtml } from './view-html.ts';
 
 export const VIEW_URI = 'ui://claude-reels/studio.html';
-export const VERSION = '0.3.0';
+export const VERSION = '0.3.1';
 
 export const INSTRUCTIONS = `Claude Reels creates finished Facebook/Instagram Reels (real MP4 videos) for people with no technical knowledge.
 

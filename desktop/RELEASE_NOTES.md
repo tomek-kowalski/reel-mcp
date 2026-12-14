@@ -1,20 +1,27 @@
 ## Instalacja (Windows 10 / 11) – wersja beta
 
-1. Pobierz plik **`claude-reels-0.3.0-win32-x64.mcpb`** (poniżej, w sekcji Assets).
+1. Pobierz plik **`claude-reels-0.3.1-win32-x64.mcpb`** (poniżej, w sekcji Assets).
 2. Przeciągnij go do okna **Claude Desktop** (albo: Settings → Extensions → Advanced settings → Install Extension…).
 3. Kliknij **Install**.
 4. Napisz w nowej rozmowie, jaką rolkę chcesz przygotować.
 
 Instrukcja z ilustracjami: https://github.com/tomek-kowalski/reel-mcp/blob/main/desktop/docs/instalacja.md
 
-Rozszerzenie instaluje się w Claude Desktop, bez osobnego instalatora. Jeśli masz wersję 0.2.0 zainstalowaną programem
+Rozszerzenie instaluje się w Claude Desktop, bez osobnego instalatora. Jeśli masz już wersję 0.3.0, po prostu zainstaluj nową tak samo (przeciągnij plik do okna Claude). Jeśli masz wersję 0.2.0 zainstalowaną programem
 `Claude-Reels-Setup-x64.exe`, najpierw ją odinstaluj (Ustawienia Windows → Aplikacje). Twoje filmy i logo firmy zostają.
 
 ## Co nowego
 
-- Instalacja bezpośrednio w Claude Desktop (plik `.mcpb`) jako główna forma instalacji.
-- Przeglądarka do renderowania jest w pakiecie: pierwsza rolka powstaje bez pobierania czegokolwiek.
-- Naprawione dwie biblioteki silnika wideo (`msvcr100.dll`, `zlib1.dll`) z uszkodzonym wpisem podpisu.
+- Koniec mylących komunikatów: rolka, która powstaje, nie jest już opisywana jako „nie udało się utworzyć”.
+  Przyczyną było kilka równoczesnych procesów rozszerzenia w Claude Desktop, które błędnie uznawały trwające
+  tworzenie za przerwane.
+- Bez limitu czasu: dłuższe rolki tworzą się tak długo, jak trzeba, a postęp pokazuje pasek w rozmowie.
+- Czytelne komunikaty: „Trwa tworzenie rolki.”, „Wykryto problem z jednym z materiałów. Trwa automatyczne
+  dostosowanie.”, „Rolka została utworzona. Niektóre materiały zostały pominięte lub automatycznie dostosowane.”
+  Komunikat „Nie udało się utworzyć rolki.” pojawia się tylko wtedy, gdy rolki naprawdę nie da się utworzyć.
+- Pominięte pliki i inne drobne problemy są uwagami, a nie błędami; lista uwag jest widoczna przy gotowej rolce.
+- Przed komunikatem o sukcesie sprawdzany jest gotowy plik MP4 (rozdzielczość, długość, kontrola jakości).
+- Bardzo długie słowa w napisach (np. niemieckie) są poprawnie dzielone i mieszczą się na ekranie.
 
 Pliki dla macOS i Linuksa (`darwin`, `linux`) pobierają przeglądarkę do renderowania przy pierwszym użyciu.
 `SHA256SUMS.txt` zawiera sumy kontrolne opublikowanych plików.
