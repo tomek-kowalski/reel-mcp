@@ -37,7 +37,7 @@ interface MediaState {
 const TERMINAL: JobState[] = ['COMPLETED', 'FAILED', 'CANCELLED'];
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const app = new App({ name: 'Claude Reels', version: '0.3.1' }, {});
+const app = new App({ name: 'Claude Reels', version: '0.3.2' }, {});
 let current: ReelState | null = null;
 let polling: ReturnType<typeof setTimeout> | null = null;
 let previewFor = '';
@@ -54,9 +54,39 @@ function toast(text: string) {
   setTimeout(() => (($('toast').textContent === text) ? setText('toast', '') : undefined), 4000);
 }
 
-async function call(name: string, args: Record<string, unknown>) {
-  const r = await app.callServerTool({ name, arguments: args });
-  return (r.structuredContent ?? {}) as Record<string, unknown>;
+interface CallResult {
+  data: Record<string, unknown>;
+  text: string;
+  isError: boolean;
+}
+
+/** Structured content, or the same data sent as JSON text (some hosts pass only the text on). */
+export function resultData(r: { structuredContent?: unknown; content?: Array<{ type: string; text?: string }> }): Record<string, unknown> {
+  if (r.structuredContent && typeof r.structuredContent === 'object') return r.structuredContent as Record<string, unknown>;
+  const text = r.content?.find((c) => c.type === 'text')?.text?.trim() ?? '';
+  if (text.startsWith('{')) {
+    try {
+      return JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
+/** A call that never answers is abandoned after a while and simply asked again (never a failure). */
+async function call(name: string, args: Record<string, unknown>, waitMs = 30_000): Promise<CallResult> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const r = await Promise.race([
+      app.callServerTool({ name, arguments: args }),
+      new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error('no answer')), waitMs))),
+    ]);
+    const text = r.content?.find((c) => c.type === 'text');
+    return { data: resultData(r as never), text: text && 'text' in text ? String(text.text) : '', isError: Boolean(r.isError) };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 function labels() {
@@ -109,7 +139,7 @@ async function loadPreview(s: ReelState) {
     const parts: string[] = [];
     let total = s.result.previewBytes;
     for (let offset = 0; offset < total; offset += chunk) {
-      const r = await call('ui_preview_chunk', { reelId: s.reelId, version: s.version, offset, length: chunk });
+      const { data: r } = await call('ui_preview_chunk', { reelId: s.reelId, version: s.version, offset, length: chunk }, 60_000);
       if (typeof r.data !== 'string') throw new Error('no data');
       total = Number(r.total);
       parts.push(r.data);
@@ -143,7 +173,10 @@ function isStale(s: ReelState): boolean {
 }
 
 function renderReel(s: ReelState) {
-  if (isStale(s)) return;
+  if (isStale(s)) {
+    if (current && !TERMINAL.includes(current.state)) schedulePoll();
+    return;
+  }
   current = s;
   ui = s.ui ?? ui;
   labels();
@@ -184,21 +217,31 @@ function renderReel(s: ReelState) {
   if (!terminal) schedulePoll();
 }
 
+/**
+ * Asks the extension for the current state until the reel is finished. There is no time limit and
+ * no giving up: an error or a missing answer only means "ask again" (a little later).
+ */
 function schedulePoll() {
   if (polling) clearTimeout(polling);
+  const delay = failures === 0 ? 1000 : Math.min(5000, 1000 * 2 ** failures);
   polling = setTimeout(async () => {
     polling = null;
-    if (!current) return;
+    if (!current || TERMINAL.includes(current.state)) return;
     try {
-      const s = (await call('ui_status', { reelId: current.reelId })) as unknown as ReelState;
-      failures = 0;
-      if (s.kind === 'reel') renderReel(s);
+      const { data } = await call('ui_status', { reelId: current.reelId });
+      if (data.kind === 'reel') {
+        failures = 0;
+        renderReel(data as unknown as ReelState);
+        return; // renderReel schedules the next request while the reel is not finished
+      }
+      failures++;
     } catch {
-      // If this window cannot reach the extension, Claude reports the result in the chat instead.
-      if (++failures >= 3) setText('status', ui.ui_result_in_chat ?? '');
-      else schedulePoll();
+      failures++;
     }
-  }, 1000);
+    // Several unanswered requests: say where the result will appear, and keep asking.
+    if (failures >= 3) setText('status', ui.ui_result_in_chat ?? '');
+    schedulePoll();
+  }, delay);
 }
 
 function handle(structured: unknown) {
@@ -207,7 +250,9 @@ function handle(structured: unknown) {
   if (s.kind === 'reel') {
     renderReel(s);
     // Tell the server the view is visible (no system player fallback needed).
-    void call('ui_status', { reelId: s.reelId }).then((r) => (r.kind === 'reel' ? renderReel(r as unknown as ReelState) : undefined)).catch(() => undefined);
+    void call('ui_status', { reelId: s.reelId })
+      .then(({ data }) => (data.kind === 'reel' ? renderReel(data as unknown as ReelState) : undefined))
+      .catch(() => undefined);
   } else if (s.kind === 'media') renderMedia(s);
 }
 
@@ -218,8 +263,9 @@ $('save').addEventListener('click', async () => {
   const btn = $('save') as HTMLButtonElement;
   btn.disabled = true;
   try {
-    const r = await call('save_reel', { reelId: current.reelId });
-    if (r.saved) toast(`${ui.saved ?? 'Saved'} ${String(r.fileName ?? '')}`);
+    const r = await call('save_reel', { reelId: current.reelId }, 30 * 60_000); // the Save window waits for the user
+    if (r.data.saved) toast(`${ui.saved ?? 'Saved'} ${String(r.data.fileName ?? '')}`);
+    else if (!r.isError && r.text && r.text !== 'cancelled') toast(r.text);
   } finally {
     btn.disabled = false;
   }
@@ -236,7 +282,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) =>
       toast(ui.copied ?? 'Copied');
     } catch {
       const r = await call('ui_copy', { reelId: current.reelId, which });
-      if (r.ok) toast(ui.copied ?? 'Copied');
+      if (r.data.ok) toast(ui.copied ?? 'Copied');
     }
   }),
 );
@@ -252,7 +298,7 @@ $('change-input').addEventListener('keydown', (e) => {
   if ((e as KeyboardEvent).key === 'Enter') void sendChange();
 });
 const addMore = async (folder: boolean) => {
-  const r = (await call('ui_add_media', { language: ui.__lang ?? 'pl', folder })) as unknown as MediaState;
+  const r = (await call('ui_add_media', { language: ui.__lang ?? 'pl', folder }, 30 * 60_000)).data as unknown as MediaState;
   if (r.kind === 'media') {
     renderMedia(r);
     if (r.assets.length) {

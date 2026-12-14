@@ -6,7 +6,7 @@
 // interrupted only when its owner process is really gone — never just because they did not start
 // it themselves. There is no time limit: a long render is simply a long render.
 import { randomBytes, randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, renameSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, rmSync, statfsSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getAssets } from '../assets/store.ts';
 import type { Asset } from '../assets/types.ts';
@@ -67,6 +67,10 @@ export interface Reel {
 /** This server process. */
 const INSTANCE = randomUUID();
 const MAX_ATTEMPTS = 2;
+/** The chat window asks every second; quiet for this long means it is not updating. */
+const VIEW_ACTIVE_MS = 15_000;
+/** Progress is written at most this often (other processes and the window read it). */
+const PROGRESS_WRITE_MS = 400;
 const PROGRESS: Partial<Record<JobState, number>> = { VALIDATING: 0.02, PREPARING: 0.05, RENDERING: 0.12, VERIFYING: 0.96 };
 
 /** Reels with a version owned (rendered) by this process: memory is authoritative for those versions. */
@@ -206,12 +210,25 @@ export function latest(reel: Reel): ReelVersion {
   return reel.versions[reel.versions.length - 1]!;
 }
 
+/** Called on every status request of the chat window (from any process): records that it is updating. */
 export function markUiSeen(reelId: string): void {
-  if (!existsSync(seenMarker(reelId))) writeFileSync(seenMarker(reelId), new Date().toISOString());
+  if (!/^r[0-9a-f]{8}$/.test(reelId)) return;
+  const marker = seenMarker(reelId);
+  try {
+    if (!existsSync(marker)) writeFileSync(marker, new Date().toISOString());
+    else utimesSync(marker, new Date(), new Date());
+  } catch {
+    // the marker is only a hint
+  }
 }
 
-function uiSeen(reelId: string): boolean {
-  return existsSync(seenMarker(reelId));
+/** The chat window asked for an update recently, so it will show the finished reel itself. */
+export function uiActive(reelId: string, withinMs = VIEW_ACTIVE_MS): boolean {
+  try {
+    return Date.now() - statSync(seenMarker(reelId)).mtimeMs < withinMs;
+  } catch {
+    return false;
+  }
 }
 
 // ---------- creating and changing reels ----------
@@ -418,6 +435,7 @@ async function runVersion(reel: Reel, v: ReelVersion): Promise<void> {
     const first = reel.versions[0]!;
     const suffix = v.version > 1 ? `-v${v.version}${v.language !== first.language ? `-${v.language}` : ''}` : '';
     let result: RenderResult | null = null;
+    let lastProgressWrite = 0;
     while (!result) {
       v.attempts++;
       persist(reel);
@@ -437,10 +455,19 @@ async function runVersion(reel: Reel, v: ReelVersion): Promise<void> {
           signal: controller.signal,
           onProgress: (s, fraction) => {
             if (v.state !== 'RENDERING') return; // late updates after cancel/failure are ignored
+            const wasRecovering = v.recovering;
             if (s === 'retry') v.recovering = true;
             if (s === 'render' || s === 'render_late') v.progress = Math.max(v.progress, 0.12 + fraction * 0.8);
             if (s === 'finish') v.progress = Math.max(v.progress, 0.93);
-            persist(reel);
+            const now = Date.now();
+            if (v.recovering !== wasRecovering || s === 'finish' || now - lastProgressWrite >= PROGRESS_WRITE_MS) {
+              lastProgressWrite = now;
+              try {
+                persist(reel);
+              } catch (e) {
+                log('warn', 'progress write failed', e);
+              }
+            }
           },
         });
       } catch (e) {
@@ -478,10 +505,14 @@ async function runVersion(reel: Reel, v: ReelVersion): Promise<void> {
     v.progress = 1;
     v.finishedAt = new Date().toISOString();
     persist(reel);
-    // Without the interactive view (other Claude clients), show the result in the system player.
+    // Delivery never depends on the chat window alone: if it is not updating (another Claude
+    // client, or the window stopped asking), the finished video opens in the system player.
     setTimeout(() => {
-      if (!uiSeen(reel.reelId) && v.result) void openWithDefaultApp(v.result.video);
-    }, 8000).unref?.();
+      if (v.result && !uiActive(reel.reelId)) {
+        log('info', `chat window not updating; opening ${reel.reelId} v${v.version} in the video player`);
+        void openWithDefaultApp(v.result.video);
+      }
+    }, 5000).unref?.();
   } catch (e) {
     if (e instanceof Cancelled || v.state === 'CANCELLED') {
       log('info', `reel ${reel.reelId} v${v.version} cancelled`);

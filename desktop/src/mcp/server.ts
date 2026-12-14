@@ -23,7 +23,7 @@ import { newerVersion, RELEASES_URL } from '../deps/update-check.ts';
 import { viewHtml } from './view-html.ts';
 
 export const VIEW_URI = 'ui://claude-reels/studio.html';
-export const VERSION = '0.3.1';
+export const VERSION = '0.3.2';
 
 export const INSTRUCTIONS = `Claude Reels creates finished Facebook/Instagram Reels (real MP4 videos) for people with no technical knowledge.
 
@@ -38,6 +38,23 @@ How to work:
 - The videos are assembled from the user's own materials (no AI-generated footage). Publishing to Facebook/Instagram is not done by this tool.`;
 
 const textContent = (text: string) => ({ type: 'text' as const, text });
+
+/**
+ * Result of a tool used only by the chat window: the data is sent both as structured content and
+ * as JSON text, because a host may pass only the text on to the window.
+ */
+function appResult(data: Record<string, unknown>, isError = false) {
+  return { content: [textContent(JSON.stringify(data))], structuredContent: data, ...(isError ? { isError: true } : {}) };
+}
+
+/** Logs what the chat window sees: the first request per reel and every state change (per process). */
+const viewLogged = new Map<string, string>();
+function logViewStatus(reelId: string, v: ReelVersion | null): void {
+  const key = v ? `${v.version}:${v.state}` : 'unknown';
+  if (viewLogged.get(reelId) === key) return;
+  viewLogged.set(reelId, key);
+  log('info', `view status ${reelId}`, v ? { version: v.version, state: v.state, progress: Math.round(v.progress * 100), pid: process.pid } : { state: 'unknown', pid: process.pid });
+}
 
 /** Images Claude looks at: the thumbnail, or for videos up to three frames (times are in the text). */
 function assetImages(a: Asset): Array<{ type: 'image'; data: string; mimeType: string }> {
@@ -289,10 +306,14 @@ export function createServer(): McpServer {
   // ---- View-only tools (called by the chat window, hidden from the model) ----
   registerAppTool(server, 'ui_status', { title: 'View status', description: 'Status for the view.', inputSchema: z.object({ reelId: z.string() }), _meta: appOnly }, async ({ reelId }) => {
     const reel = getReel(reelId);
-    if (!reel) return { content: [textContent('unknown')], isError: true };
     markUiSeen(reelId);
+    if (!reel) {
+      logViewStatus(reelId, null);
+      return appResult({ kind: 'unknown', reelId }, true);
+    }
     const v = latest(reel);
-    return { content: [textContent(versionStatusText(v))], structuredContent: reelView(reel, v) };
+    logViewStatus(reelId, v);
+    return appResult(reelView(reel, v));
   });
 
   registerAppTool(
@@ -301,10 +322,10 @@ export function createServer(): McpServer {
     { title: 'Preview data', description: 'Preview video bytes for the view.', inputSchema: z.object({ reelId: z.string(), version: z.number().int(), offset: z.number().int().min(0), length: z.number().int().min(1).max(4_000_000) }), _meta: appOnly },
     async ({ reelId, version, offset, length }) => {
       const v = getReel(reelId)?.versions.find((x) => x.version === version);
-      if (!v?.result || v.state !== 'COMPLETED' || !v.result.preview || !existsSync(v.result.preview)) return { content: [textContent('not ready')], isError: true };
+      if (!v?.result || v.state !== 'COMPLETED' || !v.result.preview || !existsSync(v.result.preview)) return appResult({ ready: false }, true);
       const buf = readFileSync(v.result.preview);
       const chunk = buf.subarray(offset, offset + length);
-      return { content: [textContent(`${chunk.length}`)], structuredContent: { data: chunk.toString('base64'), total: buf.length, offset } };
+      return appResult({ data: chunk.toString('base64'), total: buf.length, offset });
     },
   );
 
@@ -327,22 +348,22 @@ export function createServer(): McpServer {
 
   registerAppTool(server, 'ui_open', { title: 'Open', description: 'Play the video or show its folder.', inputSchema: z.object({ reelId: z.string(), what: z.enum(['video', 'folder']) }), _meta: appOnly }, async ({ reelId, what }) => {
     const v = getReel(reelId) ? latest(getReel(reelId)!) : null;
-    if (!v?.result || v.state !== 'COMPLETED') return { content: [textContent('not ready')], isError: true };
+    if (!v?.result || v.state !== 'COMPLETED') return appResult({ ok: false }, true);
     const ok = what === 'video' ? await openWithDefaultApp(v.result.video) : await revealInFolder(v.result.video);
-    return { content: [textContent(ok ? 'ok' : 'failed')], structuredContent: { ok } };
+    return appResult({ ok });
   });
 
   registerAppTool(server, 'ui_copy', { title: 'Copy text', description: 'Copy a description to the clipboard.', inputSchema: z.object({ reelId: z.string(), which: z.enum(['facebook', 'instagram']) }), _meta: appOnly }, async ({ reelId, which }) => {
     const v = getReel(reelId) ? latest(getReel(reelId)!) : null;
-    if (!v?.result || v.state !== 'COMPLETED') return { content: [textContent('not ready')], isError: true };
+    if (!v?.result || v.state !== 'COMPLETED') return appResult({ ok: false }, true);
     const ok = await copyToClipboard(which === 'facebook' ? v.result.facebookText : v.result.instagramText);
-    return { content: [textContent(ok ? t('copied', v.language) : 'failed')], structuredContent: { ok } };
+    return appResult({ ok });
   });
 
   registerAppTool(server, 'ui_add_media', { title: 'Add more media', description: 'Choose more files or a folder from the view.', inputSchema: z.object({ language: z.enum(['pl', 'en', 'de']).default('pl'), folder: z.boolean().default(false) }), _meta: appOnly }, async ({ language, folder }) => {
     const chosen = folder ? await chooseFolderMedia(t('ui_add_folder', language)) : await chooseFiles({ title: t('ui_add_photos', language), kind: 'media' });
     const { assets, problems } = await importFiles(chosen, 'user');
-    return { content: [textContent(assets.map(describeAsset).join('\n') || 'none')], structuredContent: { kind: 'media', assets: assets.map(assetView), problems: problems.map((p) => problemText(p, language)), issues: importIssues(problems, assets.length, language), ui: uiMessages(language) } };
+    return appResult({ kind: 'media', assets: assets.map(assetView), problems: problems.map((p) => problemText(p, language)), issues: importIssues(problems, assets.length, language), ui: uiMessages(language) });
   });
 
   server.registerTool(

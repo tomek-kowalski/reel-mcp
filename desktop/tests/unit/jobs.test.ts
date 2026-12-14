@@ -426,6 +426,13 @@ describe('status read by another server process (concurrent and delayed updates)
     expect(manager.versionStatusText(v)).toBe('Trwa tworzenie rolki.');
   });
 
+  it('knows whether the chat window is still asking for updates (delivery fallback)', () => {
+    expect(manager.uiActive('rabcdef05')).toBe(false); // no window: the video opens in the player
+    manager.markUiSeen('rabcdef05');
+    expect(manager.uiActive('rabcdef05')).toBe(true);
+    expect(manager.uiActive('rabcdef05', -1)).toBe(false); // quiet window
+  });
+
   it('marking the view as seen never overwrites the owner’s record', () => {
     writeForeign('rabcdef04', process.pid);
     manager.markUiSeen('rabcdef04');

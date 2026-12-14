@@ -1,16 +1,22 @@
 ## Instalacja (Windows 10 / 11) – wersja beta
 
-1. Pobierz plik **`claude-reels-0.3.1-win32-x64.mcpb`** (poniżej, w sekcji Assets).
+1. Pobierz plik **`claude-reels-0.3.2-win32-x64.mcpb`** (poniżej, w sekcji Assets).
 2. Przeciągnij go do okna **Claude Desktop** (albo: Settings → Extensions → Advanced settings → Install Extension…).
 3. Kliknij **Install**.
 4. Napisz w nowej rozmowie, jaką rolkę chcesz przygotować.
 
 Instrukcja z ilustracjami: https://github.com/tomek-kowalski/reel-mcp/blob/main/desktop/docs/instalacja.md
 
-Rozszerzenie instaluje się w Claude Desktop, bez osobnego instalatora. Jeśli masz już wersję 0.3.0, po prostu zainstaluj nową tak samo (przeciągnij plik do okna Claude). Jeśli masz wersję 0.2.0 zainstalowaną programem
+Rozszerzenie instaluje się w Claude Desktop, bez osobnego instalatora. Jeśli masz już wersję 0.3.0 lub 0.3.1, po prostu zainstaluj nową tak samo (przeciągnij plik do okna Claude). Jeśli masz wersję 0.2.0 zainstalowaną programem
 `Claude-Reels-Setup-x64.exe`, najpierw ją odinstaluj (Ustawienia Windows → Aplikacje). Twoje filmy i logo firmy zostają.
 
-## Co nowego
+## Co nowego w 0.3.2
+
+- Naprawiony pasek postępu w rozmowie: nie zatrzymuje się już na 12%, pokazuje postęp do końca i wyświetla
+  gotową rolkę. Okno rozmowy pyta o stan aż do zakończenia, bez limitu czasu.
+- Gdyby okno rozmowy przestało się odświeżać, gotowy film otworzy się automatycznie w odtwarzaczu Windows.
+
+## Co nowego w 0.3.1
 
 - Koniec mylących komunikatów: rolka, która powstaje, nie jest już opisywana jako „nie udało się utworzyć”.
   Przyczyną było kilka równoczesnych procesów rozszerzenia w Claude Desktop, które błędnie uznawały trwające

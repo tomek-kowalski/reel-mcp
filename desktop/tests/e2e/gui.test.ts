@@ -90,6 +90,16 @@ afterAll(async () => {
   if (work) cleanup(work);
 });
 
+/**
+ * Requests made by the chat window get only the text content back: a host is not required to pass
+ * structured content on to the window, and the view must keep working (this is what left the
+ * progress bar at 12 % in real use).
+ */
+function textOnly(r: Record<string, unknown>): Record<string, unknown> {
+  const { structuredContent: _dropped, ...rest } = r;
+  return rest;
+}
+
 describe('graphical workflow in the chat view', () => {
   let html = '';
   let photoIds: string[] = [];
@@ -113,7 +123,7 @@ describe('graphical workflow in the chat view', () => {
     photoIds = sc.assets.map((a) => a.id);
     expect(photoIds.length).toBe(5);
     const page = await browser.newPage({ viewport: { width: 800, height: 660 } });
-    await page.exposeFunction('hostCallTool', async (p: { name: string; arguments: Record<string, unknown> }) => conn.client.callTool(p, { timeout: 600_000 }));
+    await page.exposeFunction('hostCallTool', async (p: { name: string; arguments: Record<string, unknown> }) => textOnly(await conn.client.callTool(p, { timeout: 600_000 })));
     await page.exposeFunction('hostMessage', async (m: string) => void messages.push(m));
     await page.exposeFunction('hostContext', async (m: string) => void contexts.push(m));
     await openView(page, html);
@@ -139,7 +149,7 @@ describe('graphical workflow in the chat view', () => {
     };
     const page = await browser.newPage({ viewport: { width: 800, height: 660 } });
     page.on('dialog', (d) => void d.dismiss());
-    await page.exposeFunction('hostCallTool', async (p: { name: string; arguments: Record<string, unknown> }) => conn.client.callTool(p, { timeout: 600_000 }));
+    await page.exposeFunction('hostCallTool', async (p: { name: string; arguments: Record<string, unknown> }) => textOnly(await conn.client.callTool(p, { timeout: 600_000 })));
     await page.exposeFunction('hostMessage', async (m: string) => void messages.push(m));
     await page.exposeFunction('hostContext', async (m: string) => void contexts.push(m));
     // Like Claude Desktop: the tool runs; its (possibly still in-progress) result goes to the view.
@@ -151,17 +161,22 @@ describe('graphical workflow in the chat view', () => {
     await page.screenshot({ path: join(shots, 'gui-2-progress.png') });
     // While the reel is made, the view shows only progress (no time limit) and never a failure text.
     const statuses = new Set<string>();
+    const widths = new Set<string>();
     expect((result as { isError?: boolean }).isError).toBeFalsy();
     await expect
       .poll(
         async () => {
           statuses.add((await view.locator('#status').textContent()) ?? '');
+          widths.add(await view.locator('#bar-fill').evaluate((e) => (e as HTMLElement).style.width));
           return view.locator('#phone video').count();
         },
         { timeout: 900_000, interval: 1000 },
       )
       .toBe(1);
     expect([...statuses].filter((st) => FAILURE_TEXTS.some((f) => st.includes(f)))).toEqual([]);
+    // The bar moved beyond the starting value while rendering (updates reached the window).
+    expect([...widths].map((w) => parseInt(w, 10)).some((w) => w > 12 && w < 100)).toBe(true);
+    expect(statuses.has('Trwa tworzenie rolki.')).toBe(true);
     // The finished video plays inside the chat.
     await expect.poll(async () => view.locator('#phone video').evaluate((v) => (v as HTMLVideoElement).readyState), { timeout: 30_000 }).toBeGreaterThanOrEqual(2);
     const dims = await view.locator('#phone video').evaluate((v) => [(v as HTMLVideoElement).videoWidth, (v as HTMLVideoElement).videoHeight]);
