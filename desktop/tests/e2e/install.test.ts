@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, renameSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { cleanup, connect, ROOT, tempDir, text, type Connected } from '../helpers.ts';
 import { ffprobe } from '../../src/validation/ffmpeg.ts';
@@ -137,5 +137,17 @@ describe('installation from the packed extension on a clean profile', () => {
     expect(out).toHaveLength(1);
     const q = await ffprobe(join(work, 'saved', out[0]!));
     expect(q.streams.find((st) => st.codec_type === 'video')!.height).toBe(1920);
+
+    if (bundlesBrowser) {
+      // Chrome and FFmpeg ran from a copy in the data folder, not from the extension folder.
+      expect(readdirSync(join(work, 'data', 'runtime')).some((n) => n.startsWith('browser-'))).toBe(true);
+      expect(readdirSync(join(work, 'data', 'runtime')).some((n) => n.startsWith('compositor-'))).toBe(true);
+      // Claude Desktop must be able to replace the extension folder at any time (update): with the
+      // server still running, nothing in it may be locked. (In real use, a locked browser left a
+      // broken extension without its manifest.)
+      const ext = join(work, 'extension');
+      renameSync(ext, `${ext}-update`);
+      renameSync(`${ext}-update`, ext);
+    }
   });
 });

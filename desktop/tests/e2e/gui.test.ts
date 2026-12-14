@@ -107,9 +107,11 @@ describe('graphical workflow in the chat view', () => {
   it('serves the interactive view as an MCP App resource', async () => {
     const tools = (await conn.client.listTools()).tools;
     const create = tools.find((t) => t.name === 'create_reel')!;
-    expect((create._meta as { ui?: { resourceUri?: string } }).ui?.resourceUri).toBe('ui://claude-reels/studio.html');
+    const viewUri = (create._meta as { ui?: { resourceUri?: string } }).ui?.resourceUri ?? '';
+    // Versioned, so Claude Desktop never reuses a cached window of an earlier version.
+    expect(viewUri).toMatch(/^ui:\/\/claude-reels\/studio-\d+\.\d+\.\d+\.html$/);
     expect(tools.find((t) => t.name === 'ui_status')!._meta).toMatchObject({ ui: { visibility: ['app'] } });
-    const res = await conn.client.readResource({ uri: 'ui://claude-reels/studio.html' });
+    const res = await conn.client.readResource({ uri: viewUri });
     const c = res.contents[0] as { mimeType: string; text: string };
     expect(c.mimeType).toBe('text/html;profile=mcp-app');
     html = c.text;

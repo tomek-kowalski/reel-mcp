@@ -1,6 +1,6 @@
 {
   "name": "reels-desktop",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "private": true,
   "description": "Claude Desktop extension: one-click Facebook/Instagram Reels for everyone (no terminal).",
   "type": "module",

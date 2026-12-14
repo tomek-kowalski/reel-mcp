@@ -1,7 +1,9 @@
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Browser } from 'playwright-core';
 import { log } from './logger.ts';
-import { dataDir } from './paths.ts';
+import { APP_ROOT, dataDir } from './paths.ts';
+import { localExecutable } from './runtime-copy.ts';
 
 /**
  * The rendering browser (Chrome Headless Shell) is downloaded once by Remotion into the
@@ -19,12 +21,23 @@ export class SetupError extends Error {
   readonly userKey = 'err_download' as const;
 }
 
+/** The shipped browser: from CLAUDE_REELS_BROWSER, or next to the server files (extension folder). */
+export function bundledBrowser(env: NodeJS.ProcessEnv = process.env): string | null {
+  const exe = process.platform === 'win32' ? 'chrome-headless-shell.exe' : 'chrome-headless-shell';
+  for (const p of [env.CLAUDE_REELS_BROWSER, join(APP_ROOT, 'browser', exe)]) if (p && existsSync(p)) return p;
+  return null;
+}
+
 /** Ensures the browser exists; returns its executable path. Safe to call concurrently. */
 export function ensureRenderingBrowser(onFirstDownload?: () => void): Promise<string> {
   if (ensured) return ensured;
-  // The Windows installer ships a pinned browser; use it and never download.
-  const bundled = process.env.CLAUDE_REELS_BROWSER;
-  if (bundled && existsSync(bundled)) return (ensured = Promise.resolve(bundled));
+  // The Windows installer and the Windows .mcpb ship a pinned browser; use it and never download.
+  const bundled = bundledBrowser();
+  if (bundled) {
+    const exe = localExecutable('browser', bundled);
+    log('info', 'rendering browser (bundled)', { path: exe });
+    return (ensured = Promise.resolve(exe));
+  }
   ensured = (async () => {
     enterDataDir();
     const { ensureBrowser, getBrowserStatus } = (await import('@remotion/renderer')) as unknown as {
@@ -76,4 +89,19 @@ export async function closeSharedBrowser(): Promise<void> {
     // already closed
   }
   shared = null;
+}
+
+let users = 0;
+
+/**
+ * Runs work that needs the shared browser and closes it when no work is left, so no browser keeps
+ * running (and keeps its files open) between requests.
+ */
+export async function withBrowserSession<T>(work: () => Promise<T>): Promise<T> {
+  users++;
+  try {
+    return await work();
+  } finally {
+    if (--users === 0) await closeSharedBrowser();
+  }
 }

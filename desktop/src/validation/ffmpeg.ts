@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { ReelsError } from './report.ts';
+import { localCopyOf } from '../deps/runtime-copy.ts';
 
 export interface Binary {
   path: string;
@@ -26,7 +27,8 @@ export function remotionBinariesDir(): string | null {
   for (const pkg of COMPOSITOR_PACKAGES[`${process.platform}-${process.arch}`] ?? []) {
     try {
       const dir = dirname(req.resolve(`${pkg}/package.json`));
-      return dir;
+      // Run from a copy outside the extension folder (see deps/runtime-copy.ts).
+      return localCopyOf('compositor', dir, process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg');
     } catch {
       // try next candidate
     }

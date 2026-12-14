@@ -10,6 +10,7 @@ import { analyzeWebsite } from '../assets/website.ts';
 import { brandUpdateSchema, defaultBrand, saveBrand } from '../brand/store.ts';
 import { briefPatchSchema, briefSchema } from '../creative/brief.ts';
 import { chooseFiles, chooseFolderMedia, chooseSavePath, copyToClipboard, openWithDefaultApp, revealInFolder } from '../deps/desktop.ts';
+import { withBrowserSession } from '../deps/browser.ts';
 import { log } from '../deps/logger.ts';
 import { subdir } from '../deps/paths.ts';
 import { detectLanguage } from '../i18n/detect.ts';
@@ -22,8 +23,9 @@ import { writePublishHandoff } from '../publish/handoff.ts';
 import { newerVersion, RELEASES_URL } from '../deps/update-check.ts';
 import { viewHtml } from './view-html.ts';
 
-export const VIEW_URI = 'ui://claude-reels/studio.html';
-export const VERSION = '0.3.2';
+export const VERSION = '0.3.3';
+/** Versioned, so Claude Desktop never shows a cached chat window of an earlier version. */
+export const VIEW_URI = `ui://claude-reels/studio-${VERSION}.html`;
 
 export const INSTRUCTIONS = `Claude Reels creates finished Facebook/Instagram Reels (real MP4 videos) for people with no technical knowledge.
 
@@ -107,6 +109,9 @@ export function reelView(reel: Reel, v: ReelVersion) {
     state: v.state,
     progress: Math.round(v.progress * 1000) / 1000,
     statusText: versionStatusText(v),
+    // Same information in the fields of chat windows up to 0.3.0 (a host may still show one).
+    status: v.state === 'COMPLETED' ? 'done' : v.state === 'FAILED' || v.state === 'CANCELLED' ? 'failed' : v.state === 'IDLE' ? 'queued' : 'working',
+    stageText: versionStatusText(v),
     recovering: v.recovering,
     ready: Boolean(r),
     errors: plain(v.errors),
@@ -194,7 +199,7 @@ export function createServer(): McpServer {
       const lang = (language ?? 'pl') as Lang;
       const chosen = paths && paths.length > 0 ? paths : folder ? await chooseFolderMedia(t('ui_add_folder', lang)) : await chooseFiles({ title: t('ui_add_photos', lang), kind: purpose === 'logo' ? 'image' : purpose === 'music' ? 'audio' : 'media', multiple: purpose === 'photos' });
       if (chosen.length === 0) return { content: [textContent('The user closed the file window without choosing files. Ask whether they want to add photos or use a website address instead.')], structuredContent: { kind: 'media', assets: [], problems: [], ui: uiMessages(lang) } };
-      const { assets, problems } = await importFiles(chosen, 'user');
+      const { assets, problems } = await withBrowserSession(() => importFiles(chosen, 'user'));
       const content: Array<ReturnType<typeof textContent> | { type: 'image'; data: string; mimeType: string }> = [
         textContent(
           [
@@ -226,7 +231,7 @@ export function createServer(): McpServer {
     },
     async ({ url, record }) => {
       try {
-        const info = await analyzeWebsite(url, { record });
+        const info = await withBrowserSession(() => analyzeWebsite(url, { record }));
         const lines = [
           `Website ${info.url}`,
           `Title: ${info.title}`,
@@ -362,7 +367,7 @@ export function createServer(): McpServer {
 
   registerAppTool(server, 'ui_add_media', { title: 'Add more media', description: 'Choose more files or a folder from the view.', inputSchema: z.object({ language: z.enum(['pl', 'en', 'de']).default('pl'), folder: z.boolean().default(false) }), _meta: appOnly }, async ({ language, folder }) => {
     const chosen = folder ? await chooseFolderMedia(t('ui_add_folder', language)) : await chooseFiles({ title: t('ui_add_photos', language), kind: 'media' });
-    const { assets, problems } = await importFiles(chosen, 'user');
+    const { assets, problems } = await withBrowserSession(() => importFiles(chosen, 'user'));
     return appResult({ kind: 'media', assets: assets.map(assetView), problems: problems.map((p) => problemText(p, language)), issues: importIssues(problems, assets.length, language), ui: uiMessages(language) });
   });
 

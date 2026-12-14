@@ -60,6 +60,9 @@ export async function packTarget(name: string): Promise<string> {
     console.log(`bundled ${b.version}`);
     const server = manifest.server as { mcp_config: { env: Record<string, string> } };
     server.mcp_config.env.CLAUDE_REELS_BROWSER = '${__dirname}/browser/chrome-headless-shell.exe';
+    // Run Chrome and FFmpeg from a copy in the data folder, so Claude Desktop can always update or
+    // remove the extension folder (running programs lock their files on Windows).
+    server.mcp_config.env.CLAUDE_REELS_RUN_FROM_DATA = '1';
     manifest.long_description = String(manifest.long_description).replace(/\n\nThe extension downloads[^\n]*$/, '\n\nEverything needed to make videos is included; nothing is downloaded on first use. Videos are made from your own materials; nothing is published automatically.');
     writeFileSync(join(stage, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   }

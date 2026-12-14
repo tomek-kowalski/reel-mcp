@@ -1,14 +1,21 @@
 ## Instalacja (Windows 10 / 11) – wersja beta
 
-1. Pobierz plik **`claude-reels-0.3.2-win32-x64.mcpb`** (poniżej, w sekcji Assets).
+1. Pobierz plik **`claude-reels-0.3.3-win32-x64.mcpb`** (poniżej, w sekcji Assets).
 2. Przeciągnij go do okna **Claude Desktop** (albo: Settings → Extensions → Advanced settings → Install Extension…).
 3. Kliknij **Install**.
 4. Napisz w nowej rozmowie, jaką rolkę chcesz przygotować.
 
 Instrukcja z ilustracjami: https://github.com/tomek-kowalski/reel-mcp/blob/main/desktop/docs/instalacja.md
 
-Rozszerzenie instaluje się w Claude Desktop, bez osobnego instalatora. Jeśli masz już wersję 0.3.0 lub 0.3.1, po prostu zainstaluj nową tak samo (przeciągnij plik do okna Claude). Jeśli masz wersję 0.2.0 zainstalowaną programem
+Rozszerzenie instaluje się w Claude Desktop, bez osobnego instalatora. Jeśli masz już wcześniejszą wersję 0.3.x: w Claude Desktop otwórz Settings → Extensions, usuń Claude Reels, a potem przeciągnij nowy plik do okna Claude. Jeśli masz wersję 0.2.0 zainstalowaną programem
 `Claude-Reels-Setup-x64.exe`, najpierw ją odinstaluj (Ustawienia Windows → Aplikacje). Twoje filmy i logo firmy zostają.
+
+## Co nowego w 0.3.3
+
+- Aktualizacja i odinstalowanie zawsze się udają: przeglądarka do renderowania i FFmpeg działają z kopii w folderze
+  danych, więc Claude Desktop może w każdej chwili zastąpić pliki rozszerzenia (wcześniej aktualizacja mogła zostawić
+  niekompletne rozszerzenie, które się nie uruchamiało).
+- Claude Desktop nie pokazuje już starego okna rozmowy z poprzedniej wersji (przyczyna paska zatrzymanego na 12%).
 
 ## Co nowego w 0.3.2
 
